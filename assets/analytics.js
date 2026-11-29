@@ -1,5 +1,5 @@
 // 방문 집계 (Google Analytics 4). 측정 ID만 바꾸면 사이트 전체에 적용됩니다.
-// 투어별 숫자는 GA 보고서의 "콘텐츠 그룹"에서 불국사 / 야경(월성) / 박물관 / 홈페이지 로 나뉘어 보입니다.
+// 투어별 숫자는 GA 보고서의 "콘텐츠 그룹"에서 불국사 / 야경(월성) / 박물관 / AR 첫 화면 으로 나뉘어 보입니다.
 (function () {
   var GA_ID = 'G-XXXXXXXXXX';
   if (!/^G-[A-Z0-9]{6,}$/.test(GA_ID) || GA_ID === 'G-XXXXXXXXXX') return;
@@ -9,7 +9,7 @@
   if (/\/bulguksa\//.test(p) || tour === 'bulguksa') group = '불국사';
   else if (/\/wolseong\//.test(p) || tour === 'wolseong') group = '야경(월성)';
   else if (/\/museum\//.test(p) || tour === 'museum') group = '박물관';
-  else if (/\/silla-ar\/(index\.html)?$/.test(p)) group = '홈페이지';
+  else if (/\/silla-ar\/(index\.html)?$/.test(p)) group = 'AR 첫 화면';
   else if (/\/play\/(index\.html)?$/.test(p)) group = '놀이터 첫 화면';
   var s = document.createElement('script');
   s.async = true;
