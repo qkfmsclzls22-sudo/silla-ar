@@ -1,0 +1,74 @@
+/* 2026 크리스마스 주간 장식.
+   seasonal.js 가 기간 안에서만 이 파일을 불러오고 <html>에 season-xmas-2026 을 붙인다.
+   원본 이미지 위에 장식(솔가지 갈런드, 눈송이, 눈 더미)을 덧씌울 뿐, 이미지 파일은 바꾸지 않는다.
+   상단 배너는 노란 바탕을 갈런드와 같은 솔잎색으로 바꾸고, 글자는 밝은 색으로 바꿔 또렷하게 한다. */
+
+/* 상단 배너. 눈송이는 글자 뒤에 옅게 깔리고, 아래쪽 눈 언덕은 쪽 바탕색으로 이어진다. */
+.season-xmas-2026 .home-header{
+  background:
+    url(drift-hero.svg) bottom center/100% clamp(18px,2.6vw,34px) no-repeat,
+    url(flakes-hero.svg) 40px 10px/300px auto repeat,
+    radial-gradient(120% 95% at 88% 0%,rgba(252,224,139,.13),rgba(252,224,139,0) 62%),
+    linear-gradient(180deg,#1c4533,#25573f);
+}
+.season-xmas-2026 .wordmark{color:#fce08b}
+.season-xmas-2026 .home-link{color:#fff8ea}
+.season-xmas-2026 .intro h1{color:#fffaf0}
+.season-xmas-2026 .intro h1 span{color:#fce08b}
+.season-xmas-2026 .intro p{color:#f1e9d8}
+/* 글자 둘레에 바탕과 같은 색을 옅게 번지게 해서, 글자 바로 옆의 눈송이가 글자를 흐리지 않게 한다. */
+.season-xmas-2026 .wordmark,
+.season-xmas-2026 .home-link,
+.season-xmas-2026 .intro h1,
+.season-xmas-2026 .intro p{text-shadow:0 0 5px #214e39,0 0 5px #214e39,0 0 2px #214e39}
+.season-xmas-2026 .home-header a:focus-visible{outline-color:#fce08b}
+@media (hover:hover){.season-xmas-2026 .home-link:hover{color:#fce08b}}
+
+.season-xmas-2026 .artifact-photo,
+.season-xmas-2026 .tour-visual{position:relative}
+.season-xmas-2026 .artifact-photo::before,
+.season-xmas-2026 .artifact-photo::after,
+.season-xmas-2026 .tour-visual::after{
+  content:"";position:absolute;top:0;right:0;bottom:0;left:0;z-index:1;pointer-events:none;
+  animation:season-xmas-in .7s ease both;
+}
+@keyframes season-xmas-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .season-xmas-2026 .artifact-photo::before,.season-xmas-2026 .artifact-photo::after,.season-xmas-2026 .tour-visual::after{animation:none}
+}
+
+/* 유물·복식 사진 카드.
+   눈송이(::before)는 밝은 바탕에서도 보이게 옅은 그림자가 있는 무늬를 쓰고,
+   유물 얼굴이나 몸을 가리지 않도록 가운데로 갈수록 사라지게 한다. */
+.season-xmas-2026 .artifact-photo::before{
+  background:url(flakes-light.svg) 12px 6px/150px auto repeat;
+  -webkit-mask-image:radial-gradient(ellipse 52% 50% at 50% 54%,transparent 0 58%,#000 100%);
+          mask-image:radial-gradient(ellipse 52% 50% at 50% 54%,transparent 0 58%,#000 100%);
+}
+.season-xmas-2026 .artifact-card:nth-child(even) .artifact-photo::before{background-position:74px 52px}
+.season-xmas-2026 .artifact-photo::after{
+  background:
+    url(garland-a.webp) top center/100% auto no-repeat,
+    url(drift.svg) bottom center/100% 13% no-repeat;
+}
+.season-xmas-2026 .artifact-card:nth-child(even) .artifact-photo::after{
+  background:
+    url(garland-b.webp) top center/100% auto no-repeat,
+    url(drift.svg) bottom right/130% 13% no-repeat;
+}
+
+/* 투어 카드 사진. 키보드로 이동할 때의 초점 테두리를 가리지 않도록 장식은 쌓임 순서를 올리지 않고, 번호 배지만 장식 위로 올린다. */
+.season-xmas-2026 .tour-visual>span{z-index:1}
+.season-xmas-2026 .tour-visual::after{
+  z-index:auto;
+  background:
+    url(garland-a.webp) top center/100% auto no-repeat,
+    url(drift.svg) bottom center/100% 11% no-repeat,
+    url(flakes-dark.svg) 0 0/190px auto repeat;
+}
+.season-xmas-2026 .tour-card:nth-child(even) .tour-visual::after{
+  background:
+    url(garland-b.webp) top center/100% auto no-repeat,
+    url(drift.svg) bottom right/140% 11% no-repeat,
+    url(flakes-dark.svg) 60px 30px/190px auto repeat;
+}
