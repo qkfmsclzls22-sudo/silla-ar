@@ -367,6 +367,7 @@ a.btn.text{text-decoration:underline}
       </div>
     </div>
     <button class="btn line" type="button" id="next">다음 판 (주제 고르기)</button>
+    <button class="btn line" type="button" id="same-again" hidden>같은 주제로 한 판 더 (새 문제)</button>
     <p class="note pine center" id="guest-note" hidden>정답 공개와 다음 판은 방장이 눌러요.</p>
   </div>
   <div class="rules-slot"></div>
@@ -783,7 +784,8 @@ function loadMine() {
     Object.keys(v.played).forEach(id => { if (TOPIC_BY_ID[id] && okRound(v.played[id])) m.played[id] = v.played[id]; });
   }
   if (m.me >= 0 && v.cur && TOPIC_BY_ID[v.cur.t] && okRound(v.cur.k)) {
-    m.cur = { t: v.cur.t, k: v.cur.k, fresh: !!v.cur.fresh, auto: !!v.cur.auto };
+    m.cur = { t: v.cur.t, k: v.cur.k, fresh: !!v.cur.fresh, auto: !!v.cur.auto,
+      prev: Number.isInteger(v.cur.prev) && v.cur.prev >= -1 && v.cur.prev < v.cur.k ? v.cur.prev : v.cur.k - 1 };
     m.revealed = !!v.revealed;
   }
   m.host = v.host === true;
@@ -1317,7 +1319,7 @@ const paint = {
       b.classList.toggle('picked', id === pickId);
       if (played) b.setAttribute('aria-label', TOPIC_BY_ID[id].name + ', 이미 한 주제'); else b.removeAttribute('aria-label');
     });
-    $('lbl-topic-live').textContent = '주제 ' + TOPICS.length + '개' + (done ? ' · ✓는 이미 한 주제' : '');
+    $('lbl-topic-live').textContent = '주제 ' + TOPICS.length + '개' + (!done ? '' : host && live === 'host' ? ' · ✓ 주제도 다시 누르면 새 문제' : ' · ✓는 이미 한 주제');
     $('share-box-2').hidden = !(state.made === room.rid && state.shared !== room.rid);
     $('topics-panel').hidden = waiting;
     $('pick').hidden = waiting;
@@ -1354,6 +1356,8 @@ const paint = {
     $('tag-n').textContent = room.names.length + '명';
     const key = room.rid + '|' + mine.me + '|' + r.topic.id + '|' + r.k;
     if (shownRound !== key) { liveStamp.cover(true); shownRound = key; }
+    const usedKey = r.topic.id + '|' + r.word;                        // 이 폰에서 나온 낱말을 기억해 둡니다 (다음에 같은 문제를 피하려고)
+    if (!localUsed.has(usedKey)) { localUsed.add(usedKey); saveUsed(); }
     liveStamp.set(cardFor(liar, r.word, meName));
     $('first-name').textContent = room.names[r.first];
     $('mark-name').textContent = r.mark;
@@ -1371,6 +1375,7 @@ const paint = {
     next.hidden = led;
     next.classList.toggle('primary', mine.revealed);
     next.classList.toggle('line', !mine.revealed);
+    $('same-again').hidden = !(mine.revealed && !!mine.host && live === 'host');
     $('guest-note').hidden = !led;
     $('guest-note').textContent = mine.revealed ? '방장이 다음 주제를 고르면 새 카드가 떠요.' : '정답 공개와 다음 판은 방장이 눌러요.';
     $('manual-card').hidden = !led;
@@ -1511,9 +1516,24 @@ $('share-2').addEventListener('click', shareInvite);
 $('share-3').addEventListener('click', shareInvite);
 
 /* ───────── 주제 누르기 ───────── */
+/* 방장이고, 고른 것이 지금 모두에게 전해지는 상태인지 */
+const leading = () => !!(mine && mine.host) && liveStatus() === 'host';
+/* 방장이 새 판을 낼 때 몇 번째 판으로 할지 정합니다. 이 폰에서 이미 나온 낱말은 건너뛰어서,
+   같은 주제를 다시 해도(방을 새로 만들었어도) 다른 문제가 나옵니다. 판 번호가 모두에게 같이 가니 어긋나지 않아요. */
+function freshRound(id) {
+  const topic = TOPIC_BY_ID[id], ti = TOPICS.indexOf(topic);
+  const from = mine.played[id] === undefined ? 0 : Math.min(998, mine.played[id] + 1);
+  for (let j = 0; j < topic.words.length && from + j <= 998; j++) {
+    if (!localUsed.has(id + '|' + Core.round(room, TOPICS, ti, from + j).word)) return from + j;
+  }
+  topic.words.forEach(w => localUsed.delete(id + '|' + w));        // 이 주제 낱말이 한 바퀴 다 나왔으면 처음부터 다시
+  saveUsed();
+  return from;
+}
 function deal(id, k, fresh) {
+  const before = mine.played[id];
   mine.played[id] = k;
-  mine.cur = { t: id, k, fresh: !!fresh };
+  mine.cur = { t: id, k, fresh: !!fresh, prev: before === undefined ? -1 : before };
   mine.revealed = false;
   pickId = ''; againId = ''; againFrom = null;
   resetUi();
@@ -1524,6 +1544,7 @@ function deal(id, k, fresh) {
 }
 function tapTopic(id, from) {
   if (!room || !mine || mine.me < 0 || !TOPIC_BY_ID[id]) return;
+  if (leading()) { deal(id, freshRound(id), true); return; }       // 방장: 이미 한 주제도 누르면 바로 새 문제가 모두에게 갑니다
   if (mine.played[id] === undefined) { deal(id, 0, true); return; }
   againId = id; againFrom = from || null;
   paint.topics();
@@ -1591,10 +1612,14 @@ $('next').addEventListener('click', () => {
   if (mine.host) hostSet('', 0, 0); else stepAway();
   show('topics');
 });
+$('same-again').addEventListener('click', () => {
+  const c = mine && mine.cur;
+  if (c && leading()) deal(c.t, freshRound(c.t), true);
+});
 $('wrong-topic').addEventListener('click', () => {
   const c = mine && mine.cur;
   if (!c) return;
-  if (c.fresh) { if (c.k > 0) mine.played[c.t] = c.k - 1; else delete mine.played[c.t]; }
+  if (c.fresh) { const p = Number.isInteger(c.prev) ? c.prev : c.k - 1; if (p >= 0) mine.played[c.t] = p; else delete mine.played[c.t]; }
   mine.cur = null; mine.revealed = false;
   resetUi();
   if (mine.host) hostSet('', 0, 0); else stepAway();
