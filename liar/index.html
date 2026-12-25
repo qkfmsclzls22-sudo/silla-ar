@@ -227,8 +227,8 @@ button,input{font:inherit;color:inherit}
     <ul class="roster" id="roster" aria-label="들어온 사람"></ul>
   </div>
   <div class="panel" id="net-down" hidden>
-    <h3>연결이 안 돼요</h3>
-    <p class="note">와이파이나 데이터를 확인해 주세요. 계속 안 되면 폰 하나를 돌려가며 할 수 있어요.</p>
+    <h3 id="net-title">연결이 안 돼요</h3>
+    <p class="note" id="net-text">와이파이나 데이터를 확인해 주세요. 계속 안 되면 폰 하나를 돌려가며 할 수 있어요.</p>
     <div class="pair">
       <button class="btn line" type="button" id="net-pass">한 폰으로 하기</button>
       <button class="btn primary" type="button" id="net-retry">다시 연결</button>
@@ -677,7 +677,7 @@ const RELAY = (() => { const r = params.get('relay'); return r && /^http:\/\/(lo
 const WINDOW = '3h';   // 이보다 오래된 글은 읽지 않습니다
 
 const room = { players: new Map(), host: '', round: null, synced: false, used: new Set(), meKicked: false };
-let relay = null, connState = 'wait', skew = 0, downSince = 0;
+let relay = null, connState = 'wait', skew = 0, downSince = 0, sendTrouble = false;
 const serverNow = () => Date.now() + skew;
 const DEBUG = params.get('debug') === '1', logLines = [];
 function log(text) {
@@ -691,7 +691,7 @@ function log(text) {
 
 function createRelay(handlers) {
   const url = p => RELAY + '/' + CHANNEL + p;
-  const seen = new Set();
+  const seen = new Set(), tags = new Set(), waiters = new Map();
   let es = null, lastId = '', lastEventAt = 0, retry = 0, timer = 0, starting = false, everSynced = false, echoTimer = 0;
 
   function take(m, live) {
@@ -702,6 +702,12 @@ function createRelay(handlers) {
     let body = null;
     try { body = JSON.parse(m.message); } catch (e) { return; }
     if (!body || body.v !== 1 || typeof body.t !== 'string') return;
+    if (typeof body.n === 'string' && body.n) {
+      if (tags.has(body.n)) return;          // 같은 글이 두 길로 두 번 온 경우
+      tags.add(body.n);
+      const w = waiters.get(body.n);
+      if (w) { waiters.delete(body.n); w(true); }
+    }
     handlers.message(body, { time: typeof m.time === 'number' ? m.time : Math.floor(serverNow() / 1000), live });
   }
   async function poll() {
@@ -788,39 +794,64 @@ function createRelay(handlers) {
     starting = false;
   }
   /* 글 올리기. 한 번에 하나씩 보냅니다.
-     보통은 POST 로 보내고, 통신망이 POST 를 막으면 같은 서버의 GET 방식(/publish?message=)으로 보냅니다.
-     한번 통한 방식을 기억해 두었다가 다음에도 먼저 씁니다. */
+     보내는 길은 셋: ① POST ② 같은 서버의 GET 방식(/publish?message=) ③ 답을 읽지 않는 GET.
+     답이 막히거나 사라져도, 내가 붙인 꼬리표가 채널에 나타나면 올라간 것으로 칩니다.
+     한번 통한 길을 기억해 두었다가 다음에도 먼저 씁니다. */
   let way = 'post', line = Promise.resolve();
-  const sendOnce = (kind, text) => kind === 'post'
-    ? fetch(url(''), { method: 'POST', body: text })
-    : fetch(url('/publish?message=' + encodeURIComponent(text)), { cache: 'no-store' });
+  const WAYS = ['post', 'get', 'blind'];
+  function sendOnce(kind, text) {
+    if (kind === 'post') return fetch(url(''), { method: 'POST', body: text });
+    const u = url('/publish?message=' + encodeURIComponent(text));
+    return kind === 'get' ? fetch(u, { cache: 'no-store' }) : fetch(u, { mode: 'no-cors', cache: 'no-store' });
+  }
+  // 꼬리표가 채널에 나타날 때까지 잠깐 기다립니다 (그 사이 쌓인 글도 한 번 읽어 봅니다).
+  function echoed(tag, ms) {
+    if (tags.has(tag)) return Promise.resolve(true);
+    return new Promise(res => {
+      const done = v => { clearTimeout(t1); clearTimeout(t2); waiters.delete(tag); res(v); };
+      waiters.set(tag, done);
+      const t1 = setTimeout(() => { poll().catch(() => {}); }, Math.min(700, ms / 2));
+      const t2 = setTimeout(() => done(tags.has(tag)), ms);
+    });
+  }
   async function publishNow(obj) {
     const text = JSON.stringify(obj);
-    const order = way === 'get' ? ['get', 'post'] : ['post', 'get'];
-    for (let round = 0; round < 3; round++) {
-      let refused = 0;
+    const order = [way].concat(WAYS.filter(k => k !== way));
+    const ok = kind => { way = kind; handlers.trouble(false); return true; };
+    let lostRounds = 0;
+    for (let round = 0; round < 4; round++) {
+      let refused = 0, told = false;
       for (const kind of order) {
         try {
           const r = await sendOnce(kind, text);
-          log(kind + ' ' + obj.t + ' → ' + r.status);
+          log(kind + ' ' + obj.t + ' → ' + (r.type === 'opaque' ? 'sent blind' : r.status));
           if (r.ok) {
-            way = kind;
             // 내 글이 되돌아오지 않으면(잠깐 끊겼을 때) 쌓인 글을 한 번 더 읽어 옵니다.
             clearTimeout(echoTimer);
             echoTimer = setTimeout(() => { poll().then(handlers.synced).catch(() => {}); }, asking ? 400 : 2500);
-            return true;
+            return ok(kind);
           }
-          if (r.status === 429 || r.status >= 500) break;   // 서버가 잠깐 쉬라고 할 때는 다른 방식도 소용없습니다
+          if (r.type === 'opaque') {
+            if (await echoed(obj.n, 2500)) { log('blind ' + obj.t + ' arrived'); handlers.synced(); return ok(kind); }
+            continue;
+          }
+          if (r.status === 429 || r.status >= 500) { told = true; break; }   // 서버가 잠깐 쉬라고 할 때는 다른 길도 소용없습니다
           refused++;
-        } catch (e) { log(kind + ' ' + obj.t + ' failed: ' + (e && e.message)); }
+        } catch (e) {
+          log(kind + ' ' + obj.t + ' failed: ' + (e && e.message));
+          // 답만 막혔을 뿐 글은 올라갔을 수 있습니다
+          if (await echoed(obj.n, 1200)) { log(kind + ' ' + obj.t + ' arrived anyway'); handlers.synced(); return ok(kind); }
+        }
       }
       if (refused === order.length) return false;
+      if (!told) { handlers.trouble(true); if (++lostRounds >= 2) return false; }
       await new Promise(res => setTimeout(res, 1200 * (round + 1)));
     }
     return false;
   }
   function publish(obj) {
-    const run = () => publishNow(obj);
+    const tagged = Object.assign({}, obj, { n: randId(6) });
+    const run = () => publishNow(tagged);
     const p = line.then(run, run);
     line = p.catch(() => {});
     return p;
@@ -895,7 +926,7 @@ const activeRound = () => room.round && serverNow() / 1000 - room.round.at < 360
 const hostPlayer = () => room.players.get(room.host) || null;
 const amHost = () => room.host === me.id && room.players.has(me.id);
 
-let liveQueued = false, joinSentAt = 0, hostSentAt = 0, editingNick = false, joinBusy = false, joinWait = 4000, hostBusy = false;
+let liveQueued = false, joinSentAt = 0, hostSentAt = 0, editingNick = false, joinBusy = false, joinWait = 4000, hostBusy = false, joinFails = 0;
 function queueLive() {
   if (liveQueued) return;
   liveQueued = true;
@@ -910,11 +941,12 @@ function settleLive() {
   }
   if (room.synced && state.joined && state.nick && relay) {
     const mine = room.players.get(me.id);
-    if (mine && mine.nick === state.nick) joinWait = 4000;
+    if (mine && mine.nick === state.nick) { joinWait = 4000; joinFails = 0; }
     else if (!joinBusy && Date.now() - joinSentAt > joinWait) {
       joinBusy = true; joinSentAt = Date.now();
       relay.publish({ v: 1, t: 'join', id: me.id, nick: state.nick }).then(ok => {
         joinBusy = false; joinSentAt = Date.now();
+        joinFails = ok ? 0 : joinFails + 1;
         joinWait = ok ? 4000 : Math.min(30000, joinWait * 2);
         setTimeout(queueLive, joinWait + 200);
       });
@@ -942,13 +974,14 @@ function startLive() {
     relay = createRelay({
       message: onRelayMessage,
       status: setConn,
-      synced() { room.synced = true; queueLive(); }
+      synced() { room.synced = true; queueLive(); },
+      trouble(v) { if (sendTrouble !== v) { sendTrouble = v; if (state.screen === 'lobby') paint.lobby(); } }
     });
   }
   relay.start();
 }
 function showEnterNote(text) { const n = $('enter-note'); n.textContent = text; n.hidden = !text; }
-setInterval(() => { if (state.mode === 'live' && state.screen === 'lobby' && connState === 'down') paint.lobby(); }, 2000);
+setInterval(() => { if (state.mode === 'live' && state.screen === 'lobby' && (connState === 'down' || joinFails > 0)) paint.lobby(); }, 2000);
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
@@ -982,7 +1015,13 @@ const paint = {
     const s = connState;
     conn.dataset.s = s;
     $('conn-text').textContent = label[s] || label.wait;
-    $('net-down').hidden = !(connState === 'down' && downSince && Date.now() - downSince > 6000);
+    const noLine = connState === 'down' && downSince && Date.now() - downSince > 6000;
+    const noSend = !noLine && (sendTrouble || joinFails > 0) && !room.players.has(me.id);
+    $('net-down').hidden = !(noLine || noSend);
+    $('net-title').textContent = noSend ? '이름을 올리지 못했어요' : '연결이 안 돼요';
+    $('net-text').textContent = noSend
+      ? '지금 쓰는 통신망이 글 올리기를 막고 있는 것 같아요. 와이파이와 데이터를 바꿔서 다시 해 보세요. 계속 안 되면 폰 하나를 돌려가며 할 수 있어요.'
+      : '와이파이나 데이터를 확인해 주세요. 계속 안 되면 폰 하나를 돌려가며 할 수 있어요.';
 
     const players = Array.from(room.players.values());
     const host = amHost();
@@ -1125,7 +1164,7 @@ $('f-enter').addEventListener('submit', e => {
   showEnterNote('');
   editingNick = false;
   state.mode = 'live'; state.nick = v; state.joined = true;
-  room.meKicked = false; joinSentAt = 0; joinWait = 4000;
+  room.meKicked = false; joinSentAt = 0; joinWait = 4000; joinFails = 0;
   startLive();
   show('lobby');
   queueLive();
@@ -1169,7 +1208,13 @@ $('leave').addEventListener('click', () => {
   showEnterNote('대기실에서 나왔어요.');
   show('enter');
 });
-$('net-retry').addEventListener('click', () => { downSince = Date.now(); connState = 'wait'; paint.lobby(); if (relay) relay.retryNow(); });
+$('net-retry').addEventListener('click', () => {
+  if (connState === 'down') { downSince = Date.now(); connState = 'wait'; }
+  joinFails = 0; joinWait = 4000; joinSentAt = 0; sendTrouble = false;
+  paint.lobby();
+  if (relay) relay.retryNow();
+  queueLive();
+});
 $('net-pass').addEventListener('click', () => { state.mode = 'pass'; show('psetup'); });
 
 /* ───────── 내 카드 (각자 폰) ───────── */
