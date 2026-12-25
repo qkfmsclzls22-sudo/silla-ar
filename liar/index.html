@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <!-- 친구들과 하는 라이어 게임. 경주트립 AR 콘텐츠와는 별개인 독립 페이지입니다.
-     폰끼리의 연결은 공개 중계 서비스 ntfy.sh 를 씁니다(닉네임과 게임 내용만 오갑니다). -->
+     폰끼리 이어 주는 서버를 쓰지 않습니다. 이름은 초대 링크의 # 뒤에만 실리고 어디로도 보내지 않습니다. -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>크리스마스 라이어 게임</title>
-<meta name="description" content="링크로 들어와 닉네임만 적으면 됩니다. 이 가운데 한 명만 제시어를 모르는 라이어 게임.">
+<meta name="description" content="초대 링크로 들어와 자기 이름만 누르면 됩니다. 이 가운데 한 명만 제시어를 모르는 라이어 게임.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0f3d2f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f3d2f'/%3E%3Cpath d='M32 10l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z' fill='%23e8b44f'/%3E%3Cpath d='M14 50h36' stroke='%23b8242f' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
 <meta name="format-detection" content="telephone=no">
 <meta property="og:type" content="website">
 <meta property="og:title" content="크리스마스 라이어 게임">
-<meta property="og:description" content="링크로 들어와 닉네임만 적으면 돼요. 이 가운데 한 명만 제시어를 모릅니다.">
-<meta property="og:image" content="https://qkfmsclzls22-sudo.github.io/silla-ar/liar/og.png">
+<meta property="og:description" content="링크로 들어와 자기 이름만 누르면 돼요. 이 가운데 한 명만 제시어를 모릅니다.">
+<meta property="og:image" content="https://qkfmsclzls22-sudo.github.io/silla-ar/liar/og.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gowun+Dodum&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
@@ -163,6 +163,27 @@ button,input{font:inherit;color:inherit}
 .rules summary::before{content:"+";width:1rem;text-align:center;font-family:var(--display);font-size:1.25rem;line-height:1;color:var(--gold)}
 .rules[open] summary::before{content:"−"}
 .rules ol{padding:.25rem 0 0 1.5rem;display:flex;flex-direction:column;gap:.5rem;font-size:.9375rem}
+
+/* 초대 링크 방식 */
+textarea{font:inherit;color:inherit}
+.field.area{display:block;min-height:6.25rem;padding:.75rem 1rem;line-height:1.5;resize:none}
+.panel .btn.text{color:rgb(34 48 42 / .78)}
+.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.625rem}
+.name-btn{min-height:3.75rem;padding:.5rem .75rem;border:0;border-radius:14px;background:var(--cream);color:var(--ink);font-family:var(--display);font-size:1.375rem;line-height:1.15;cursor:pointer;box-shadow:0 5px 0 #cdbf9f;margin-bottom:5px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.name-btn:active{transform:translateY(4px);box-shadow:0 1px 0 #cdbf9f}
+.name-btn[aria-pressed="true"]{background:var(--gold);box-shadow:0 5px 0 #b98a2e}
+.chip{color:inherit}
+.chip.done{color:rgb(34 48 42 / .62)}
+.chip.done::after{content:" \2713";color:var(--berry)}
+.chip.picked{box-shadow:inset 0 0 0 3px var(--berry)}
+.round-info{display:flex;flex-direction:column;gap:.375rem}
+.mark{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:.125rem .5rem;text-align:center;color:var(--frost);font-size:.9375rem}
+.mark b{font-family:var(--display);font-weight:400;font-size:1.25rem;color:var(--cream)}
+.mark span{flex-basis:100%;font-size:.8125rem;color:rgb(251 242 224 / .62)}
+.sheet{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:1rem 1rem 1.25rem;background:rgb(3 16 12 / .72)}
+.sheet .panel{width:100%;max-width:25rem}
+.paste{display:flex;flex-direction:column;gap:.75rem;padding:.25rem 0 .5rem}
+.paste .note.err{color:#ffb4a8}
 </style>
 </head>
 <body>
@@ -194,87 +215,103 @@ button,input{font:inherit;color:inherit}
 
 <main class="app">
 
-<!-- 1. 입장 -->
-<section class="screen" id="s-enter" aria-labelledby="t-enter">
+<!-- 1. 처음: 방장이 이름을 적어 초대 링크를 만듭니다 -->
+<section class="screen" id="s-home" aria-labelledby="t-home">
   <header class="hero">
     <p class="eyebrow">Merry Christmas</p>
-    <h1 id="t-enter" tabindex="-1" aria-label="라이어 게임">라<span class="odd">이</span>어 게임</h1>
+    <h1 id="t-home" tabindex="-1" aria-label="라이어 게임">라<span class="odd">이</span>어 게임</h1>
     <p class="lede">한 명만 제시어를 모릅니다.<br>아는 척하는 그 사람을 찾아내세요.</p>
   </header>
-  <form class="panel" id="f-enter" novalidate>
-    <label for="nick">닉네임</label>
-    <input class="field" id="nick" name="nick" type="text" maxlength="10" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="예: 루돌프">
-    <p class="note err" id="nick-err" role="alert" hidden>닉네임을 한 글자 이상 적어 주세요.</p>
-    <button class="btn primary" type="submit">입장하기</button>
+  <div class="ticket" id="home-note" role="status" hidden><p id="home-note-text">안내</p></div>
+  <form class="panel" id="f-make" novalidate>
+    <label for="names">함께할 사람 이름 (방장이 적어요)</label>
+    <textarea class="field area" id="names" name="names" rows="3" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 민수, 지은, 현우, 수진" aria-describedby="names-note"></textarea>
+    <p class="note" id="names-note" role="status">쉼표나 띄어쓰기로 나눠 적어 주세요. 방장도 넣고, 오늘 같이 하는 사람만 적어요.</p>
+    <button class="btn primary" type="submit">초대 링크 만들기</button>
   </form>
-  <p class="note pine center" id="enter-note" role="status" hidden></p>
   <ol class="steps" aria-label="진행 순서">
-    <li><span>닉네임을 적고 입장하면 <em>대기실</em>에 이름이 떠요.</span></li>
-    <li><span><em>방장</em>이 주제를 고르고 카드를 돌려요.</span></li>
-    <li><span>한 명은 <em>라이어</em>, 나머지는 모두 같은 제시어를 받아요.</span></li>
+    <li><span>방장이 이름을 적어 <em>초대 링크</em>를 만들고 단톡방에 보내요.</span></li>
+    <li><span>각자 링크로 들어와 <em>자기 이름</em>을 눌러요.</span></li>
+    <li><span>방장이 말한 주제를 <em>다 같이</em> 누르면 각자 카드가 나와요. 한 명만 라이어예요.</span></li>
   </ol>
-  <button class="btn text" type="button" id="to-pass">연결이 안 될 땐 한 폰으로 돌려 보기</button>
+  <div class="links">
+    <button class="btn text" type="button" id="home-back" hidden>고치지 않고 돌아가기</button>
+    <button class="btn text" type="button" id="to-pass">폰 하나로 돌려 가며 하기</button>
+  </div>
+  <details class="rules" id="paste-box">
+    <summary>초대받았는데 이 화면이 나왔나요?</summary>
+    <div class="paste">
+      <p class="note pine">단톡방에 온 초대 링크를 길게 눌러 복사한 다음, 여기에 붙여 넣고 들어가기를 눌러 주세요.</p>
+      <input class="field" id="paste" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="초대 링크 붙여 넣기" aria-label="초대 링크 붙여 넣기">
+      <p class="note pine" id="paste-note" role="status" hidden>안내</p>
+      <button class="btn line small" type="button" id="paste-go">들어가기</button>
+    </div>
+  </details>
 </section>
 
-<!-- 2. 대기실 -->
-<section class="screen" id="s-lobby" aria-labelledby="t-lobby" hidden>
+<!-- 2. 누구세요? -->
+<section class="screen" id="s-who" aria-labelledby="t-who" hidden>
   <header class="head">
-    <h2 id="t-lobby" tabindex="-1">대기실</h2>
-    <p class="conn" id="conn" data-s="wait" role="status"><i></i><span id="conn-text">연결하는 중…</span></p>
+    <h2 id="t-who" tabindex="-1">누구세요?</h2>
+    <p class="lede">자기 이름을 눌러 주세요.</p>
   </header>
-  <div class="who">
-    <p class="who-count"><b id="count">0</b>명이 들어와 있어요</p>
-    <ul class="roster" id="roster" aria-label="들어온 사람"></ul>
+  <div class="ticket" id="share-box" hidden>
+    <p>초대 링크가 만들어졌어요.<br>단톡방에 보내 주세요.</p>
+    <button class="btn line" type="button" id="share-1">초대 링크 보내기</button>
+    <input class="field" id="share-manual" type="text" readonly hidden aria-label="초대 링크. 길게 눌러 복사하세요">
   </div>
-  <div class="panel" id="net-down" hidden>
-    <h3 id="net-title">연결이 안 돼요</h3>
-    <p class="note" id="net-text">와이파이나 데이터를 확인해 주세요. 계속 안 되면 폰 하나를 돌려가며 할 수 있어요.</p>
-    <div class="pair">
-      <button class="btn line" type="button" id="net-pass">한 폰으로 하기</button>
-      <button class="btn primary" type="button" id="net-retry">다시 연결</button>
-    </div>
+  <div class="names" id="who-list" role="group" aria-labelledby="t-who"></div>
+  <p class="note pine center">남의 이름을 누르면 판이 꼬여요.</p>
+  <div class="links">
+    <button class="btn text" type="button" id="who-edit">명단 고치기 (방장)</button>
   </div>
-  <div class="ticket" id="guest-box">
-    <p id="guest-msg">방장이 주제를 고르고 있어요.</p>
-    <button class="btn line" type="button" id="claim-host" hidden>내가 방장 할게요</button>
+</section>
+
+<!-- 3. 주제 누르기 -->
+<section class="screen" id="s-topics" aria-labelledby="t-topics" hidden>
+  <header class="head">
+    <h2 id="t-topics" tabindex="-1">주제를 눌러 주세요</h2>
+    <p class="lede">방장이 말한 주제를 다 같이 누르면 각자 카드가 나와요.</p>
+    <p class="note pine" id="roster-line">명단</p>
+  </header>
+  <div class="ticket" id="share-box-2" hidden>
+    <p>아직 초대 링크를 안 보냈다면<br>단톡방에 보내 주세요.</p>
+    <button class="btn line" type="button" id="share-3">초대 링크 보내기</button>
   </div>
-  <div class="stack" id="host-box" hidden>
-    <div class="panel">
-      <span class="label" id="lbl-topic-live">방장이 고르는 주제</span>
-      <div id="topics-live" role="group" aria-labelledby="lbl-topic-live"></div>
-    </div>
-    <div class="cta">
-      <button class="btn primary" type="button" id="start" disabled>카드 돌리기</button>
-      <p class="note pine center" id="start-note">자리에 없는 이름은 옆의 ×를 눌러 빼 주세요.</p>
-    </div>
+  <button class="btn line small" type="button" id="pick">방장용: 주제 뽑아 주기</button>
+  <div class="ticket" id="pick-box" tabindex="-1" hidden>
+    <p id="pick-text">뽑힌 주제</p>
+    <button class="btn primary" type="button" id="pick-go">카드 받기</button>
+  </div>
+  <div class="panel">
+    <span class="label" id="lbl-topic-live">주제</span>
+    <div id="topics-live" role="group" aria-labelledby="lbl-topic-live"></div>
   </div>
   <div class="links">
-    <button class="btn text" type="button" id="invite">친구 부르기</button>
-    <button class="btn text" type="button" id="take-host" hidden>방장 넘겨받기</button>
-    <button class="btn text" type="button" id="reset" hidden>명단 새로 받기</button>
-    <button class="btn text" type="button" id="edit-nick">닉네임 바꾸기</button>
-    <button class="btn text" type="button" id="leave">나가기</button>
+    <button class="btn text" type="button" id="share-2">초대 링크 보내기</button>
+    <button class="btn text" type="button" id="change-me">이름 바꾸기</button>
+    <button class="btn text" type="button" id="edit-room">명단 고치기 (방장)</button>
+    <button class="btn text" type="button" id="to-pass-2">폰 하나로 하기</button>
   </div>
 </section>
 
-<!-- 3. 내 카드 (각자 폰) -->
+<!-- 4. 내 카드 -->
 <section class="screen" id="s-card" aria-labelledby="t-card" hidden>
   <header class="head">
     <h2 id="t-card" tabindex="-1"><span id="card-nick">손님</span> 님의 카드</h2>
     <ul class="tags" aria-label="이번 판">
       <li id="tag-topic">주제</li>
       <li id="tag-n">8명</li>
-      <li id="tag-host">방장</li>
     </ul>
   </header>
-  <div class="stamp-wrap" id="live-card">
+  <div class="stamp-wrap">
     <div class="stamp-slot" id="live-stamp"></div>
     <p class="note pine center" id="live-help">주변에서 안 보이게 가리고 눌러 주세요. 다시 누르면 덮이고, 8초 뒤에는 저절로 덮여요.</p>
   </div>
-  <div class="ticket" id="watch-box" hidden>
-    <p>이번 판은 이미 시작돼서 구경만 할 수 있어요.<br>다음 판부터 카드가 와요.</p>
+  <div class="round-info">
+    <p class="first">첫 순서는 <b id="first-name">누군가</b> 님부터 시계 방향으로</p>
+    <p class="mark">이번 판 이름 <b id="mark-name">초록 별</b><span>모두 같은 이름이면 같은 판이에요</span></p>
   </div>
-  <p class="first" id="live-first">첫 순서는 <b id="first-name">누군가</b> 님부터 시계 방향으로</p>
   <div class="panel result" id="result" tabindex="-1" hidden>
     <span class="label">정답</span>
     <dl>
@@ -283,29 +320,40 @@ button,input{font:inherit;color:inherit}
     </dl>
     <p class="note" id="res-you" hidden>이번 판의 라이어는 바로 당신이었어요.</p>
   </div>
-  <div class="actions" id="host-actions" hidden>
+  <div class="panel" id="sync-box" tabindex="-1" hidden>
+    <h3>판 이름 맞추기</h3>
+    <p class="note">같은 주제인데 판 이름이 다르면, 이 주제를 한 횟수가 서로 달라서예요. 다른 사람과 같은 이름이 나올 때까지 눌러 주세요.</p>
+    <p class="note" id="sync-now">지금 판 이름</p>
+    <div class="pair">
+      <button class="btn line" type="button" id="sync-prev">이전 판</button>
+      <button class="btn line" type="button" id="sync-next">다음 판</button>
+    </div>
+    <p class="note">그래도 안 맞으면 단톡방의 초대 링크로 다시 들어와 주세요.</p>
+    <button class="btn text" type="button" id="sync-close">닫기</button>
+  </div>
+  <div class="actions">
     <button class="btn primary" type="button" id="reveal">정답 공개</button>
     <div class="panel" id="reveal-confirm" hidden>
       <h3>정답을 공개할까요?</h3>
-      <p class="note">모두 지목을 마친 뒤에 눌러 주세요. 모든 폰에 라이어와 제시어가 나와요.</p>
+      <p class="note">모두 지목을 마친 뒤에 눌러 주세요. 이 화면에 라이어와 제시어가 나와요.</p>
       <div class="pair">
         <button class="btn line" type="button" id="reveal-no">아직이에요</button>
         <button class="btn primary" type="button" id="reveal-yes">공개하기</button>
       </div>
     </div>
-    <button class="btn line" type="button" id="end">다음 판 (대기실로)</button>
+    <button class="btn line" type="button" id="next">다음 판 (주제 고르기)</button>
   </div>
-  <p class="note pine center" id="guest-wait">정답 공개와 다음 판은 방장이 눌러요.</p>
   <div class="rules-slot"></div>
   <div class="links">
-    <button class="btn text" type="button" id="take-host-2">방장 넘겨받기</button>
+    <button class="btn text" type="button" id="wrong-topic">주제를 잘못 눌렀어요</button>
+    <button class="btn text" type="button" id="sync-open">판 이름이 달라요</button>
   </div>
 </section>
 
-<!-- 4. 한 폰으로: 준비 -->
+<!-- 5. 한 폰으로: 준비 -->
 <section class="screen" id="s-psetup" aria-labelledby="t-psetup" hidden>
   <header class="head">
-    <h2 id="t-psetup" tabindex="-1">한 폰으로 돌려 보기</h2>
+    <h2 id="t-psetup" tabindex="-1">폰 하나로 돌려 가며</h2>
     <p class="lede">이 폰 하나를 돌려가며 각자 자기 카드만 확인해요.</p>
   </header>
   <div class="panel">
@@ -333,7 +381,7 @@ button,input{font:inherit;color:inherit}
   </div>
 </section>
 
-<!-- 5. 한 폰으로: 차례대로 확인 -->
+<!-- 6. 한 폰으로: 차례대로 확인 -->
 <section class="screen" id="s-ppass" aria-labelledby="t-ppass" hidden>
   <header class="head">
     <h2 id="t-ppass" tabindex="-1">첫 번째 사람 차례</h2>
@@ -353,7 +401,7 @@ button,input{font:inherit;color:inherit}
   </div>
 </section>
 
-<!-- 6. 한 폰으로: 진행 -->
+<!-- 7. 한 폰으로: 진행 -->
 <section class="screen" id="s-pplay" aria-labelledby="t-pplay" hidden>
   <header class="head">
     <h2 id="t-pplay" tabindex="-1">모두 카드를 확인했어요</h2>
@@ -385,9 +433,22 @@ button,input{font:inherit;color:inherit}
   <div class="rules-slot"></div>
 </section>
 
-<p class="foot" id="foot">Merry Christmas</p>
+<p class="foot">Merry Christmas</p>
 <p class="sr" id="sr" role="status" aria-live="polite"></p>
 </main>
+
+<!-- 이미 한 주제를 또 눌렀을 때 -->
+<div class="sheet" id="again-back" hidden>
+  <div class="panel" id="again-box" role="dialog" aria-modal="true" aria-labelledby="again-title" tabindex="-1">
+    <h3 id="again-title">이미 한 주제예요</h3>
+    <p class="note">새 판으로 한 번 더 하려면 모두가 같이 ‘한 번 더’를 눌러야 같은 판이 나와요.</p>
+    <div class="pair">
+      <button class="btn line" type="button" id="again-view">아까 카드 보기</button>
+      <button class="btn primary" type="button" id="again-yes">한 번 더</button>
+    </div>
+    <button class="btn text" type="button" id="again-no">닫기</button>
+  </div>
+</div>
 <p class="toast" id="toast" role="status" hidden></p>
 
 <script>
@@ -449,9 +510,9 @@ TOPICS.forEach(t => { TOPIC_BY_ID[t.id] = t; });
 /* ───────── 도구 ───────── */
 const params = new URLSearchParams(location.search);
 const AS = (params.get('as') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);   // ?as=2 → 같은 브라우저에서 다른 사람인 척 시험할 때
-const K_PREFS = 'liar-live:prefs' + AS, K_SESSION = 'liar-live:session' + AS, K_ID = 'liar-live:id' + AS, K_USED = 'liar-live:used';
+const K_PREFS = 'liar-link:prefs' + AS, K_SESSION = 'liar-link:session' + AS, K_USED = 'liar-link:used';
 const HIDE_MS = 8000, MAX_PLAYERS = 20, MIN_PLAYERS = 3;
-const SCREENS = ['enter', 'lobby', 'card', 'psetup', 'ppass', 'pplay'];
+const SCREENS = ['home', 'who', 'topics', 'card', 'psetup', 'ppass', 'pplay'];
 const $ = id => document.getElementById(id);
 let reduceMotion = false;
 try { reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
@@ -508,29 +569,258 @@ function chosenTopic() {
   return state.topic === 'random' ? TOPICS[randInt(TOPICS.length)] : (TOPIC_BY_ID[state.topic] || TOPICS[0]);
 }
 
+
+/* ───────── 판을 정하는 계산 ─────────
+   폰끼리 이어 주는 서버가 없습니다. 초대 링크에 담긴 방 정보(씨앗 값과 이름 목록)와 누른 주제만으로
+   라이어와 제시어가 정해지므로, 같은 링크로 들어와 같은 주제를 누른 폰은 모두 같은 판을 봅니다.
+   32비트 정수 계산만 써서 어느 폰에서나 결과가 같습니다. 이름은 주소의 # 뒤에만 실려서 서버로 가지 않습니다. */
+/*CORE-START*/
+const Core = (() => {
+  const VERSION = '1', MIN = 3, MAX = 20;
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const TAIL = 'abcdefghijkmnpqrstuvwxyz23456789';
+  const COLORS = ['빨간', '초록', '금색', '하얀', '파란'];
+  const THINGS = ['별', '종', '리본', '방울', '촛불', '솔방울', '눈꽃', '지팡이'];
+  const MARKS = COLORS.length * THINGS.length;
+
+  function hasher(str) {
+    let h = 1779033703 ^ str.length;
+    for (let i = 0; i < str.length; i++) {
+      h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+      h = h << 13 | h >>> 19;
+    }
+    return () => {
+      h = Math.imul(h ^ h >>> 16, 2246822507);
+      h = Math.imul(h ^ h >>> 13, 3266489909);
+      return (h ^= h >>> 16) >>> 0;
+    };
+  }
+  function rng(str) {
+    let a = hasher(str)();
+    return () => {
+      a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return (t ^ t >>> 14) >>> 0;
+    };
+  }
+  function below(r, n) {
+    const limit = Math.floor(4294967296 / n) * n;
+    let x;
+    do { x = r(); } while (x >= limit);
+    return x % n;
+  }
+  function shuffle(a, r) {
+    for (let i = a.length - 1; i > 0; i--) { const j = below(r, i + 1), t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function utf8Bytes(str) {
+    const s = encodeURIComponent(str), out = [];
+    for (let i = 0; i < s.length; i++) {
+      if (s.charCodeAt(i) === 37) { out.push(parseInt(s.slice(i + 1, i + 3), 16)); i += 2; }
+      else out.push(s.charCodeAt(i));
+    }
+    return out;
+  }
+  function utf8Text(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i++) s += '%' + (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+    return decodeURIComponent(s);
+  }
+  function b64(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const a = bytes[i], b = i + 1 < bytes.length ? bytes[i + 1] : 0, c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+      s += B64[a >> 2] + B64[(a & 3) << 4 | b >> 4];
+      if (i + 1 < bytes.length) s += B64[(b & 15) << 2 | c >> 6];
+      if (i + 2 < bytes.length) s += B64[c & 63];
+    }
+    return s;
+  }
+  function unb64(s) {
+    const out = [];
+    let buf = 0, bits = 0;
+    for (let i = 0; i < s.length; i++) {
+      const v = B64.indexOf(s.charAt(i));
+      if (v < 0) return null;
+      buf = (buf << 6 | v) & 4095; bits += 6;
+      if (bits >= 8) { bits -= 8; out.push(buf >> bits & 255); }
+    }
+    return out;
+  }
+  /* 링크가 잘리거나 글자가 바뀌면 알아채도록 끝에 붙이는 세 글자 */
+  function tail(body) {
+    let x = hasher('liar-link|' + body)(), out = '';
+    for (let i = 0; i < 3; i++) { out += TAIL[x & 31]; x >>>= 5; }
+    return out;
+  }
+  function cleanName(v) {
+    let text = String(v == null ? '' : v);
+    try { if (text.normalize) text = text.normalize('NFC'); } catch (e) {}
+    text = text
+      .replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '')       // 보이지 않는 글자는 없앱니다
+      .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029,，、\/]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    return Array.from(text).filter(ch => !(ch.length === 1 && ch >= '\ud800' && ch <= '\udfff')).slice(0, 10).join('').trim();
+  }
+  /* 방장이 적은 글에서 이름을 뽑습니다. 같은 이름이 또 나오면 뒤에 숫자를 붙여요. */
+  function parseNames(text, max) {
+    const raw = String(text == null ? '' : text).split(/[,，、\/\s\u0000-\u001f\u2028\u2029]+/).map(cleanName).filter(Boolean);
+    const names = [];
+    let renamed = false;
+    for (let i = 0; i < raw.length && names.length < max; i++) {
+      let name = raw[i], n = 2;
+      while (names.indexOf(name) >= 0) { name = Array.from(raw[i]).slice(0, 8).join('') + n; n++; renamed = true; }
+      names.push(name);
+    }
+    return { names, over: raw.length > max, renamed };
+  }
+  function pack(seed, names) {
+    const body = b64(utf8Bytes(VERSION + seed + ',' + names.join(',')));
+    return body + tail(body);
+  }
+  function unpack(data) {
+    if (typeof data !== 'string' || !/^[A-Za-z0-9_-]{8,1500}$/.test(data)) return null;
+    const body = data.slice(0, -3);
+    if (tail(body) !== data.slice(-3)) return null;
+    const bytes = unb64(body);
+    if (!bytes) return null;
+    let text;
+    try { text = utf8Text(bytes); } catch (e) { return null; }
+    if (text.charAt(0) !== VERSION) return null;
+    const parts = text.slice(1).split(',');
+    const seed = parts[0], names = parts.slice(1);
+    if (!/^[a-z0-9]{4,8}$/.test(seed)) return null;
+    if (names.length < MIN || names.length > MAX) return null;
+    for (let i = 0; i < names.length; i++) {
+      if (!/^[^\u0000-\u001f\u007f]{1,24}$/.test(names[i]) || names.indexOf(names[i]) !== i) return null;
+    }
+    let again;
+    try { again = pack(seed, names); } catch (e) { return null; }
+    if (again !== data) return null;
+    const key = VERSION + '|' + seed + '|' + names.join(',');
+    const h = hasher('room|' + key);
+    const hex = n => ('0000000' + n.toString(16)).slice(-8);
+    return { seed, names, key, rid: hex(h()) + hex(h()).slice(0, 4), data };
+  }
+  function makeRoom(seed, names) {
+    try { return unpack(pack(seed, names)); } catch (e) { return null; }
+  }
+  /* 한 판: 방과 주제와 '이 주제를 몇 번째로 하는지'가 같으면 언제나 같은 답이 나옵니다. */
+  function round(room, topics, ti, k) {
+    const topic = topics[ti], n = room.names.length;
+    const words = shuffle(topic.words.map((w, i) => i), rng(room.key + '|words|' + topic.id));
+    // 라이어는 주제 묶음 전체에 사람을 고르게 나눠 놓고 섞어서 정합니다. 한 사람만 계속 걸리는 일이 줄어요.
+    const lr = rng(room.key + '|liars|' + k);
+    const turn = shuffle(room.names.map((x, i) => i), lr);
+    const deck = shuffle(topics.map((t, i) => turn[i % n]), lr);
+    const first = below(rng(room.key + '|first|' + topic.id + '|' + k), n);
+    const base = below(rng(room.key + '|mark|' + topic.id), MARKS);
+    return { word: topic.words[words[k % words.length]], liar: deck[ti], first, mark: (base + k * 7) % MARKS };
+  }
+  const markName = i => COLORS[i % COLORS.length] + ' ' + THINGS[Math.floor(i / COLORS.length) % THINGS.length];
+  return { parseNames, cleanName, pack, unpack, makeRoom, round, markName, MARKS };
+})();
+/*CORE-END*/
+
 /* ───────── 상태 ───────── */
+const K_ROOM = 'liar-link:room:';
 const state = {
-  mode: 'live',          // live: 각자 폰 / pass: 한 폰으로
-  screen: 'enter',
-  nick: '', joined: false,
-  topic: 'xmas',
+  mode: 'link',          // link: 각자 폰 / pass: 한 폰으로
+  screen: 'home',
+  topic: 'xmas',         // 한 폰 모드에서 고른 주제
+  names: '',             // 방장이 적던 이름
+  made: '', shared: '',  // 이 폰에서 만든 방, 초대 링크를 이미 보낸 방
+  at: '',                // 저장할 때 열려 있던 방
   p: { n: 8, names: '', round: null, revealed: false }
 };
-const me = { id: (() => { let id = store.get('localStorage', K_ID); if (!okId(id)) { id = randId(8); store.set('localStorage', K_ID, id); } return id; })() };
+let room = null;         // 초대 링크에서 읽은 방 { seed, names, key, rid, data }
+let mine = null;         // 이 폰만의 기록 { me, played: {주제: 몇 번째}, cur: {t, k, fresh}, revealed }
+let linkNote = '';       // 첫 화면 안내: bad(링크가 잘못됨) / edit(명단 고치는 중)
+let namesErr = '';
+let pickId = '', againId = '', againFrom = null, shownRound = '';
+const ui = { confirm: false, sync: false };
 const localUsed = new Set(store.get('localStorage', K_USED) || []);
 function saveUsed() { store.set('localStorage', K_USED, Array.from(localUsed).slice(-600)); }
+const freshMine = () => ({ me: -1, played: {}, cur: null, revealed: false });
+const okRound = k => Number.isInteger(k) && k >= 0 && k < 999;
+function loadMine() {
+  const v = store.get('localStorage', K_ROOM + room.rid + AS) || {};
+  const m = freshMine();
+  if (Number.isInteger(v.me) && v.me >= 0 && v.me < room.names.length) m.me = v.me;
+  if (v.played && typeof v.played === 'object') {
+    Object.keys(v.played).forEach(id => { if (TOPIC_BY_ID[id] && okRound(v.played[id])) m.played[id] = v.played[id]; });
+  }
+  if (m.me >= 0 && v.cur && TOPIC_BY_ID[v.cur.t] && okRound(v.cur.k)) {
+    m.cur = { t: v.cur.t, k: v.cur.k, fresh: !!v.cur.fresh };
+    m.revealed = !!v.revealed;
+  }
+  return m;
+}
 function save() {
+  state.at = room ? room.data : '';
   store.set('sessionStorage', K_SESSION, state);
-  store.set('localStorage', K_PREFS, { nick: state.nick, topic: state.topic, pn: state.p.n, pnames: state.p.names });
+  store.set('localStorage', K_PREFS, { names: state.names, topic: state.topic, pn: state.p.n, pnames: state.p.names });
+  if (room && mine) store.set('localStorage', K_ROOM + room.rid + AS, { me: mine.me, played: mine.played, cur: mine.cur, revealed: mine.revealed, at: Date.now() });
+}
+function resetUi() { ui.confirm = false; ui.sync = false; shownRound = ''; }
+function openRoom(r) { room = r; mine = loadMine(); pickId = ''; againId = ''; againFrom = null; resetUi(); }
+function closeRoom() { room = null; mine = null; pickId = ''; againId = ''; againFrom = null; resetUi(); }
+
+/* ───────── 초대 링크 ───────── */
+function roomFrom(data) {
+  if (data.indexOf('%') >= 0) { try { data = decodeURIComponent(data); } catch (e) {} }
+  return Core.unpack(data.replace(/[^A-Za-z0-9_-]+$/, ''));
+}
+function readLink() {
+  let m = null;
+  try { m = /[#&]r=([^&]*)/.exec(location.hash) || /[?&]r=([^&#]*)/.exec(location.search); } catch (e) {}
+  if (!m) return { status: 'none' };
+  const r = roomFrom(m[1]);
+  return r ? { status: 'ok', room: r } : { status: 'bad' };
+}
+function setLink(data) {
+  try { history.replaceState(null, '', location.pathname + location.search + '#r=' + data); }
+  catch (e) { try { location.hash = 'r=' + data; } catch (e2) {} }
+}
+const inviteLink = () => location.origin + location.pathname + '#r=' + room.data;
+async function shareInvite() {
+  if (!room) return;
+  const url = inviteLink();
+  let sent = false;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: '크리스마스 라이어 게임', text: '라이어 게임 하자! 링크로 들어와서 자기 이름을 눌러 줘', url });
+      sent = true;
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  if (!sent) {
+    if (await copyText(url)) { toast('초대 링크를 복사했어요. 단톡방에 붙여 넣어 주세요.'); sent = true; }
+    else {
+      const f = $('share-manual');
+      f.value = url; f.hidden = false;
+      if (state.screen !== 'who') show('who');
+      focusEl(f); try { f.select(); } catch (e) {}
+      toast('아래 링크를 길게 눌러 복사해 주세요.');
+      return;
+    }
+  }
+  state.shared = room.rid;
+  save();
+  if (state.screen === 'who' || state.screen === 'topics') paint[state.screen]();
 }
 
 /* ───────── 화면 전환 ───────── */
 function show(name, opts) {
   opts = opts || {};
+  if (!room && (name === 'who' || name === 'topics' || name === 'card')) name = 'home';
+  if (room && (name === 'topics' || name === 'card') && mine.me < 0) name = 'who';
+  if (name === 'card' && !mine.cur) name = 'topics';
   const changed = state.screen !== name;
   if (changed) { liveStamp.cover(true); passStamp.cover(true); }
   state.screen = name;
   SCREENS.forEach(s => { const el = $('s-' + s); el.hidden = s !== name; el.classList.remove('swap'); });
+  if (name !== 'topics') $('again-back').hidden = true;
   paint[name]();
   const el = $('s-' + name);
   if (changed || opts.force) {
@@ -539,6 +829,11 @@ function show(name, opts) {
     if (opts.focus !== false) focusEl(typeof opts.focus === 'string' ? $(opts.focus) : el.querySelector('[tabindex="-1"]'));
   }
   save();
+}
+/* 각자 폰 방식에서 지금 보여야 할 화면으로 */
+function enterRoom(opts) {
+  state.mode = 'link';
+  show(!room ? 'home' : mine.me < 0 ? 'who' : mine.cur ? 'card' : 'topics', opts);
 }
 
 /* ───────── 우표 카드 ───────── */
@@ -621,21 +916,24 @@ const RULES = '<details class="rules"><summary>진행 방법</summary><ol>' +
   '</ol></details>';
 Array.prototype.forEach.call(document.querySelectorAll('.rules-slot'), el => { el.innerHTML = RULES; });
 
-/* ───────── 주제 고르기 (대기실과 한 폰 준비 화면이 함께 씀) ───────── */
-function buildTopics(box) {
+
+/* ───────── 주제 목록 ───────── */
+function buildTopics(box, attr, withRandom) {
   const chip = (id, label, extra) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'chip' + (extra ? ' ' + extra : ''); b.dataset.topic = id; b.textContent = label;
-    b.setAttribute('aria-pressed', 'false');
+    b.type = 'button'; b.className = 'chip' + (extra ? ' ' + extra : ''); b.dataset[attr] = id; b.textContent = label;
+    if (withRandom) b.setAttribute('aria-pressed', 'false');
     return b;
   };
-  const first = document.createElement('div');
-  first.className = 'tgroup';
-  const firstChips = document.createElement('div');
-  firstChips.className = 'chips';
-  firstChips.appendChild(chip('random', '아무거나 (랜덤)', 'random'));
-  first.appendChild(firstChips);
-  box.appendChild(first);
+  if (withRandom) {
+    const first = document.createElement('div');
+    first.className = 'tgroup';
+    const firstChips = document.createElement('div');
+    firstChips.className = 'chips';
+    firstChips.appendChild(chip('random', '아무거나 (랜덤)', 'random'));
+    first.appendChild(firstChips);
+    box.appendChild(first);
+  }
   GROUPS.forEach(g => {
     const wrap = document.createElement('div');
     wrap.className = 'tgroup';
@@ -647,467 +945,116 @@ function buildTopics(box) {
     wrap.appendChild(name); wrap.appendChild(chips);
     box.appendChild(wrap);
   });
-  box.addEventListener('click', e => {
-    const b = e.target.closest('button[data-topic]');
-    if (!b) return;
-    state.topic = b.dataset.topic;
-    paintTopics(); save();
-    if (state.screen === 'lobby') paint.lobby(); else if (state.screen === 'psetup') paint.psetup();
-  });
 }
+buildTopics($('topics-live'), 'play', false);    // 각자 폰: 누르면 바로 카드가 나옵니다
+buildTopics($('topics-pass'), 'topic', true);    // 한 폰: 고른 뒤 '카드 돌리기'
+$('topics-pass').addEventListener('click', e => {
+  const b = e.target.closest('button[data-topic]');
+  if (!b) return;
+  state.topic = b.dataset.topic;
+  paintTopics(); save();
+  if (state.screen === 'psetup') paint.psetup();
+});
 function paintTopics() {
-  Array.prototype.forEach.call(document.querySelectorAll('button[data-topic]'), b => b.setAttribute('aria-pressed', String(b.dataset.topic === state.topic)));
+  Array.prototype.forEach.call(document.querySelectorAll('#topics-pass button[data-topic]'), b => b.setAttribute('aria-pressed', String(b.dataset.topic === state.topic)));
+}
+function jong(word) {
+  const code = word.charCodeAt(word.length - 1) - 0xAC00;
+  return code >= 0 && code < 11172 ? code % 28 : 0;
 }
 function topicLabel() {
   if (state.topic === 'random') return '아무 주제로';
-  const name = (TOPIC_BY_ID[state.topic] || TOPICS[0]).name;
-  const code = name.charCodeAt(name.length - 1) - 0xAC00;
-  const jong = code >= 0 && code < 11172 ? code % 28 : 0;
-  return '‘' + name + '’' + (jong === 0 || jong === 8 ? '로' : '으로');
+  const name = (TOPIC_BY_ID[state.topic] || TOPICS[0]).name, j = jong(name);
+  return '‘' + name + '’' + (j === 0 || j === 8 ? '로' : '으로');
 }
-buildTopics($('topics-live'));
-buildTopics($('topics-pass'));
-
-/* ═════════ 각자 폰: 중계 서버를 거쳐 모두가 같은 판을 봅니다 ═════════
-   - 공개 중계 서비스(ntfy.sh)의 한 채널에 짧은 글을 올리고, 모두가 그 채널을 듣습니다.
-   - 채널에 쌓인 글을 처음부터 차례로 읽으면 누구나 같은 명단·같은 판이 됩니다. */
-const ROOM = (params.get('room') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24);
-const CHANNEL = 'gjliar-x26-' + (ROOM || 'q7m2k9v4h3');
-const RELAY = (() => { const r = params.get('relay'); return r && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(r) ? r : 'https://ntfy.sh'; })();
-const WINDOW = '3h';   // 이보다 오래된 글은 읽지 않습니다
-
-const room = { players: new Map(), host: '', round: null, synced: false, used: new Set(), meKicked: false };
-let relay = null, connState = 'wait', skew = 0, downSince = 0, sendTrouble = false;
-const serverNow = () => Date.now() + skew;
-const DEBUG = params.get('debug') === '1', logLines = [];
-function log(text) {
-  if (!DEBUG) return;
-  logLines.push(new Date().toISOString().slice(14, 23) + ' ' + text);
-  if (logLines.length > 14) logLines.shift();
-  let box = document.getElementById('debug');
-  if (!box) { box = document.createElement('pre'); box.id = 'debug'; box.style.cssText = 'position:relative;z-index:3;margin:0 auto 2rem;max-width:27rem;padding:.75rem 1.125rem;font:12px/1.5 monospace;color:#cfe;white-space:pre-wrap;overflow-wrap:anywhere'; document.body.appendChild(box); }
-  box.textContent = logLines.join('\n');
-}
-
-function createRelay(handlers) {
-  const url = p => RELAY + '/' + CHANNEL + p;
-  const seen = new Set(), tags = new Set(), waiters = new Map();
-  let es = null, lastId = '', lastEventAt = 0, retry = 0, timer = 0, starting = false, everSynced = false, echoTimer = 0;
-
-  function take(m, live) {
-    if (!m || typeof m !== 'object') return;
-    if (m.event !== 'message' || !m.id || seen.has(m.id)) return;
-    seen.add(m.id); lastId = m.id; lastEventAt = Date.now();
-    clearTimeout(echoTimer);
-    let body = null;
-    try { body = JSON.parse(m.message); } catch (e) { return; }
-    if (!body || body.v !== 1 || typeof body.t !== 'string') return;
-    if (typeof body.n === 'string' && body.n) {
-      if (tags.has(body.n)) return;          // 같은 글이 두 길로 두 번 온 경우
-      tags.add(body.n);
-      const w = waiters.get(body.n);
-      if (w) { waiters.delete(body.n); w(true); }
-    }
-    handlers.message(body, { time: typeof m.time === 'number' ? m.time : Math.floor(serverNow() / 1000), live });
-  }
-  async function poll() {
-    const r = await fetch(url('/json?poll=1&since=' + encodeURIComponent(lastId || WINDOW)), { cache: 'no-store' });
-    if (!r.ok) { log('poll ' + r.status); const e = new Error('poll ' + r.status); e.status = r.status; throw e; }
-    const lines = (await r.text()).split('\n').filter(l => l.trim());
-    const before = seen.size;
-    lines.forEach(line => { try { take(JSON.parse(line), false); } catch (e) {} });
-    if (lines.length || DEBUG && !everSynced) log('poll ok, ' + lines.length + ' line(s), ' + (seen.size - before) + ' new');
-  }
-
-  /* 듣는 줄(SSE). 서버는 이어지자마자 'open' 이라는 첫마디를 보냅니다.
-     7초 안에 아무 말도 안 오면(중간에서 붙잡아 두는 통신망) 몇 초마다 물어보는 방식으로 바꿉니다. */
-  let alive = false, silentTimer = 0, askTimer = 0, asking = false, askEvery = 4000, sseRetryTimer = 0;
-  function listen() {
-    try { if (es) es.close(); } catch (e) {}
-    alive = false;
-    es = new EventSource(url('/sse?since=' + encodeURIComponent(lastId || WINDOW)));
-    const mine = es;
-    const heard = () => {
-      lastEventAt = Date.now();
-      if (alive) return;
-      alive = true; retry = 0;
-      clearTimeout(silentTimer);
-      if (asking) { asking = false; clearTimeout(askTimer); log('live line is back, asking stops'); }
-      log('live line open');
-      handlers.status('on');
-    };
-    es.onopen = () => { if (es === mine) log('sse headers'); };
-    es.onmessage = e => { if (es !== mine) return; heard(); try { take(JSON.parse(e.data), true); } catch (err) {} };
-    const beat = e => {
-      if (es !== mine || !e || !e.data) return;
-      heard();
-      try { const d = JSON.parse(e.data); if (typeof d.time === 'number') skew = d.time * 1000 - Date.now(); } catch (err) {}
-    };
-    es.addEventListener('keepalive', beat);
-    es.addEventListener('open', beat);
-    es.onerror = () => {
-      if (es !== mine) return;
-      log('sse error');
-      try { mine.close(); } catch (e) {}
-      es = null; clearTimeout(silentTimer);
-      if (asking) { clearTimeout(sseRetryTimer); sseRetryTimer = setTimeout(listen, 60000); return; }
-      handlers.status('retry'); again();
-    };
-    clearTimeout(silentTimer);
-    silentTimer = setTimeout(() => {
-      if (es !== mine || alive) return;
-      log('live line silent → asking every few seconds');
-      try { mine.close(); } catch (e) {}
-      es = null;
-      ask();
-      clearTimeout(sseRetryTimer); sseRetryTimer = setTimeout(listen, 90000);
-    }, 7000);
-  }
-  function ask() {
-    asking = true;
-    handlers.status('on');
-    const tick = async () => {
-      if (!asking) return;
-      if (!document.hidden) {
-        try { await poll(); lastEventAt = Date.now(); askEvery = 4000; handlers.status('on'); handlers.synced(); }
-        catch (e) { askEvery = Math.min(20000, askEvery * 2); handlers.status('retry'); }
-      }
-      if (asking) askTimer = setTimeout(tick, askEvery);
-    };
-    clearTimeout(askTimer);
-    askTimer = setTimeout(tick, 600);
-  }
-  function again() { clearTimeout(timer); timer = setTimeout(start, Math.min(30000, 1000 * Math.pow(2, retry++)) + Math.random() * 800); }
-  async function start() {
-    if (starting) return;
-    starting = true; clearTimeout(timer);
-    try {
-      await poll();
-      everSynced = true;
-      handlers.synced();
-      if (!asking) listen();
-    } catch (e) {
-      log('start failed: ' + (e && e.message));
-      handlers.status(everSynced ? 'retry' : 'down');
-      again();
-    }
-    starting = false;
-  }
-  /* 글 올리기. 한 번에 하나씩 보냅니다.
-     보내는 길은 셋: ① POST ② 같은 서버의 GET 방식(/publish?message=) ③ 답을 읽지 않는 GET.
-     답이 막히거나 사라져도, 내가 붙인 꼬리표가 채널에 나타나면 올라간 것으로 칩니다.
-     한번 통한 길을 기억해 두었다가 다음에도 먼저 씁니다. */
-  let way = 'post', line = Promise.resolve();
-  const WAYS = ['post', 'get', 'blind'];
-  function sendOnce(kind, text) {
-    if (kind === 'post') return fetch(url(''), { method: 'POST', body: text });
-    const u = url('/publish?message=' + encodeURIComponent(text));
-    return kind === 'get' ? fetch(u, { cache: 'no-store' }) : fetch(u, { mode: 'no-cors', cache: 'no-store' });
-  }
-  // 꼬리표가 채널에 나타날 때까지 잠깐 기다립니다 (그 사이 쌓인 글도 한 번 읽어 봅니다).
-  function echoed(tag, ms) {
-    if (tags.has(tag)) return Promise.resolve(true);
-    return new Promise(res => {
-      const done = v => { clearTimeout(t1); clearTimeout(t2); waiters.delete(tag); res(v); };
-      waiters.set(tag, done);
-      const t1 = setTimeout(() => { poll().catch(() => {}); }, Math.min(700, ms / 2));
-      const t2 = setTimeout(() => done(tags.has(tag)), ms);
-    });
-  }
-  async function publishNow(obj) {
-    const text = JSON.stringify(obj);
-    const order = [way].concat(WAYS.filter(k => k !== way));
-    const ok = kind => { way = kind; handlers.trouble(false); return true; };
-    let lostRounds = 0;
-    for (let round = 0; round < 4; round++) {
-      let refused = 0, told = false;
-      for (const kind of order) {
-        try {
-          const r = await sendOnce(kind, text);
-          log(kind + ' ' + obj.t + ' → ' + (r.type === 'opaque' ? 'sent blind' : r.status));
-          if (r.ok) {
-            // 내 글이 되돌아오지 않으면(잠깐 끊겼을 때) 쌓인 글을 한 번 더 읽어 옵니다.
-            clearTimeout(echoTimer);
-            echoTimer = setTimeout(() => { poll().then(handlers.synced).catch(() => {}); }, asking ? 400 : 2500);
-            return ok(kind);
-          }
-          if (r.type === 'opaque') {
-            if (await echoed(obj.n, 2500)) { log('blind ' + obj.t + ' arrived'); handlers.synced(); return ok(kind); }
-            continue;
-          }
-          if (r.status === 429 || r.status >= 500) { told = true; break; }   // 서버가 잠깐 쉬라고 할 때는 다른 길도 소용없습니다
-          refused++;
-        } catch (e) {
-          log(kind + ' ' + obj.t + ' failed: ' + (e && e.message));
-          // 답만 막혔을 뿐 글은 올라갔을 수 있습니다
-          if (await echoed(obj.n, 1200)) { log(kind + ' ' + obj.t + ' arrived anyway'); handlers.synced(); return ok(kind); }
-        }
-      }
-      if (refused === order.length) return false;
-      if (!told) { handlers.trouble(true); if (++lostRounds >= 2) return false; }
-      await new Promise(res => setTimeout(res, 1200 * (round + 1)));
-    }
-    return false;
-  }
-  function publish(obj) {
-    const tagged = Object.assign({}, obj, { n: randId(6) });
-    const run = () => publishNow(tagged);
-    const p = line.then(run, run);
-    line = p.catch(() => {});
-    return p;
-  }
-  const stale = () => !asking && (!es || es.readyState !== 1 || Date.now() - lastEventAt > 70000);
-  // 듣는 줄이 조용히 죽는 경우에 대비해, 서버의 맥박(45초마다)이 끊기면 다시 잇습니다.
-  setInterval(() => { if (started && everSynced && !starting && !document.hidden && alive && stale()) { log('watchdog restart'); retry = 0; start(); } }, 15000);
-  let started = false;
-  return {
-    publish,
-    start() { if (started) return; started = true; start(); },
-    // 화면을 다시 켰을 때: 듣는 줄이 죽어 있으면 다시 잇고, 살아 있으면 놓친 글만 한 번 읽습니다.
-    wake(awayMs) {
-      if (!started || starting) return;
-      if (asking) { poll().then(handlers.synced).catch(() => {}); return; }
-      if (alive && stale()) { retry = 0; start(); }
-      else if (awayMs > 8000) poll().then(handlers.synced).catch(() => {});
-    },
-    retryNow() { started = true; retry = 0; if (asking) poll().then(handlers.synced).catch(() => {}); else start(); }
-  };
-}
-
-function readRound(b, meta) {
-  if (!okId(b.rid) || typeof b.word !== 'string' || !b.word || !Array.isArray(b.topic) || !Array.isArray(b.players)) return null;
-  const players = [];
-  b.players.slice(0, MAX_PLAYERS).forEach(p => { if (Array.isArray(p) && okId(p[0])) { const nick = cleanNick(p[1]); if (nick) players.push({ id: p[0], nick }); } });
-  if (players.length < MIN_PLAYERS || !players.some(p => p.id === b.liar)) return null;
-  return {
-    rid: b.rid, topicId: String(b.topic[0] || ''), topicName: String(b.topic[1] || '').slice(0, 20), word: b.word.slice(0, 30),
-    liar: b.liar, first: players.some(p => p.id === b.first) ? b.first : players[0].id, players, by: okId(b.by) ? b.by : '', at: meta.time, revealed: false
-  };
-}
-function onRelayMessage(b, meta) {
-  switch (b.t) {
-    case 'join': {
-      if (!okId(b.id)) break;
-      const nick = cleanNick(b.nick);
-      if (!nick) break;
-      const old = room.players.get(b.id);
-      if (old) old.nick = nick; else if (room.players.size < 40) room.players.set(b.id, { id: b.id, nick });
-      if (b.id === me.id) room.meKicked = false;
-      break;
-    }
-    case 'leave':
-    case 'kick':
-      room.players.delete(b.id);
-      if (room.host === b.id) room.host = '';
-      if (b.t === 'kick' && b.id === me.id) room.meKicked = true;
-      break;
-    case 'host':
-      if (okId(b.id)) room.host = b.id;
-      break;
-    case 'reset':
-      room.players.clear(); room.round = null; room.meKicked = false;
-      room.host = okId(b.by) ? b.by : '';
-      break;
-    case 'round': {
-      const r = readRound(b, meta);
-      if (r) { room.round = r; room.used.add(r.topicId + '|' + r.word); if (r.by) room.host = r.by; }
-      break;
-    }
-    case 'reveal':
-      if (room.round && room.round.rid === b.rid) room.round.revealed = true;
-      break;
-    case 'end':
-      if (room.round && room.round.rid === b.rid) room.round = null;
-      break;
-  }
-  queueLive();
-}
-const activeRound = () => room.round && serverNow() / 1000 - room.round.at < 3600 ? room.round : null;
-const hostPlayer = () => room.players.get(room.host) || null;
-const amHost = () => room.host === me.id && room.players.has(me.id);
-
-let liveQueued = false, joinSentAt = 0, hostSentAt = 0, editingNick = false, joinBusy = false, joinWait = 4000, hostBusy = false, joinFails = 0;
-function queueLive() {
-  if (liveQueued) return;
-  liveQueued = true;
-  setTimeout(() => { liveQueued = false; settleLive(); }, 0);
-}
-/* 받은 글을 반영한 뒤 할 일: 명단에 내가 없으면 다시 알리고, 방장이 없으면 맨 먼저 온 사람이 맡고, 화면을 맞춥니다. */
-function settleLive() {
-  if (state.mode !== 'live') return;
-  if (room.meKicked && state.joined) {
-    state.joined = false;
-    showEnterNote('방장이 명단에서 뺐어요. 다시 들어오려면 입장하기를 눌러 주세요.');
-  }
-  if (room.synced && state.joined && state.nick && relay) {
-    const mine = room.players.get(me.id);
-    if (mine && mine.nick === state.nick) { joinWait = 4000; joinFails = 0; }
-    else if (!joinBusy && Date.now() - joinSentAt > joinWait) {
-      joinBusy = true; joinSentAt = Date.now();
-      relay.publish({ v: 1, t: 'join', id: me.id, nick: state.nick }).then(ok => {
-        joinBusy = false; joinSentAt = Date.now();
-        joinFails = ok ? 0 : joinFails + 1;
-        joinWait = ok ? 4000 : Math.min(30000, joinWait * 2);
-        setTimeout(queueLive, joinWait + 200);
-      });
-    }
-    if (mine && !room.host && !hostBusy && room.players.keys().next().value === me.id && Date.now() - hostSentAt > 4000) {
-      hostBusy = true; hostSentAt = Date.now();
-      relay.publish({ v: 1, t: 'host', id: me.id }).then(() => { hostBusy = false; hostSentAt = Date.now(); setTimeout(queueLive, 4200); });
-    }
-  }
-  routeLive();
-}
-function routeLive() {
-  if (state.mode !== 'live' || editingNick) return;
-  if (!state.nick || !state.joined) { if (state.screen !== 'enter') show('enter'); return; }
-  const target = activeRound() ? 'card' : 'lobby';
-  if (state.screen !== target) show(target); else paint[target]();
-}
-function setConn(s) {
-  connState = s;
-  if (s === 'down') { if (!downSince) downSince = Date.now(); } else downSince = 0;
-  if (state.screen === 'lobby') paint.lobby();
-}
-function startLive() {
-  if (!relay) {
-    relay = createRelay({
-      message: onRelayMessage,
-      status: setConn,
-      synced() { room.synced = true; queueLive(); },
-      trouble(v) { if (sendTrouble !== v) { sendTrouble = v; if (state.screen === 'lobby') paint.lobby(); } }
-    });
-  }
-  relay.start();
-}
-function showEnterNote(text) { const n = $('enter-note'); n.textContent = text; n.hidden = !text; }
-setInterval(() => { if (state.mode === 'live' && state.screen === 'lobby' && (connState === 'down' || joinFails > 0)) paint.lobby(); }, 2000);
-let hiddenAt = 0;
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (relay && state.mode === 'live' && state.joined) relay.wake(hiddenAt ? Date.now() - hiddenAt : 0);
-});
-window.addEventListener('online', () => { if (relay && state.mode === 'live' && state.joined) relay.retryNow(); });
-window.addEventListener('pageshow', e => { if (e.persisted && relay && state.mode === 'live' && state.joined) relay.wake(60000); });
-
-let busyUntil = 0;   // 방장 버튼을 누른 뒤 글이 되돌아올 때까지 잠깐 막아 둡니다
-const busy = () => Date.now() < busyUntil;
-async function send(obj, holdMs) {
-  if (!relay) return false;
-  busyUntil = Date.now() + (holdMs || 2500);
-  routeLive();
-  const ok = await relay.publish(obj);
-  if (!ok) { busyUntil = 0; toast('전송이 안 됐어요. 연결을 확인하고 다시 눌러 주세요.'); }
-  setTimeout(routeLive, Math.max(0, busyUntil - Date.now()) + 50);
-  routeLive();
-  return ok;
+function curRound() {
+  if (!room || !mine || !mine.cur) return null;
+  const topic = TOPIC_BY_ID[mine.cur.t];
+  if (!topic) return null;
+  const r = Core.round(room, TOPICS, TOPICS.indexOf(topic), mine.cur.k);
+  return { topic, k: mine.cur.k, word: r.word, liar: r.liar, first: r.first, mark: Core.markName(r.mark) };
 }
 
 /* ───────── 그리기 ───────── */
-let shownRid = '';
 const paint = {
-  enter() {
-    if (document.activeElement !== $('nick')) $('nick').value = state.nick || '';
+  home() {
+    const field = $('names');
+    if (document.activeElement !== field) field.value = state.names;
+    const p = Core.parseNames(state.names, MAX_PLAYERS);
+    const note = $('names-note');
+    note.textContent = namesErr || (p.names.length
+      ? p.names.length + '명: ' + p.names.join(', ') + (p.over ? ' (스무 명까지만 넣었어요)' : '')
+      : '쉼표나 띄어쓰기로 나눠 적어 주세요. 방장도 넣고, 오늘 같이 하는 사람만 적어요.');
+    note.classList.toggle('err', !!namesErr);
+    const msg = linkNote === 'bad' ? '초대 링크가 잘렸거나 잘못됐어요. 단톡방에서 링크를 다시 눌러 보고, 그래도 안 되면 방장에게 새로 받아 주세요.'
+      : linkNote === 'edit' && room ? '명단을 고치면 새 초대 링크가 만들어져요. 모두 새 링크로 다시 들어와야 해요.' : '';
+    $('home-note').hidden = !msg;
+    $('home-note-text').textContent = msg;
+    $('home-back').hidden = !room;
+    $('paste-box').hidden = !!room;
+    if (linkNote === 'bad') $('paste-box').open = true;
   },
-  lobby() {
-    const conn = $('conn');
-    const label = { on: '연결됨', wait: '연결하는 중…', retry: '다시 연결하는 중…', down: '연결이 안 돼요' };
-    const s = connState;
-    conn.dataset.s = s;
-    $('conn-text').textContent = label[s] || label.wait;
-    const noLine = connState === 'down' && downSince && Date.now() - downSince > 6000;
-    const noSend = !noLine && (sendTrouble || joinFails > 0) && !room.players.has(me.id);
-    $('net-down').hidden = !(noLine || noSend);
-    $('net-title').textContent = noSend ? '이름을 올리지 못했어요' : '연결이 안 돼요';
-    $('net-text').textContent = noSend
-      ? '지금 쓰는 통신망이 글 올리기를 막고 있는 것 같아요. 와이파이와 데이터를 바꿔서 다시 해 보세요. 계속 안 되면 폰 하나를 돌려가며 할 수 있어요.'
-      : '와이파이나 데이터를 확인해 주세요. 계속 안 되면 폰 하나를 돌려가며 할 수 있어요.';
-
-    const players = Array.from(room.players.values());
-    const host = amHost();
-    $('count').textContent = String(players.length);
-    const list = $('roster');
-    list.textContent = '';
-    players.forEach(p => {
-      const li = document.createElement('li');
-      if (p.id === me.id) li.className = 'me';
-      const name = document.createElement('span');
-      name.textContent = p.nick;
-      li.appendChild(name);
-      if (p.id === room.host) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = '방장'; li.appendChild(t); }
-      if (p.id === me.id) { const t = document.createElement('span'); t.className = 'sr'; t.textContent = '(나)'; li.appendChild(t); }
-      if (host && p.id !== me.id) {
-        const x = document.createElement('button');
-        x.type = 'button'; x.dataset.kick = p.id; x.textContent = '×';
-        x.setAttribute('aria-label', p.nick + ' 님을 명단에서 빼기');
-        li.appendChild(x);
-      }
-      list.appendChild(li);
+  who() {
+    const box = $('who-list');
+    box.textContent = '';
+    room.names.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'name-btn'; b.dataset.who = String(i); b.textContent = name;
+      b.setAttribute('aria-pressed', String(i === mine.me));
+      box.appendChild(b);
     });
-
-    $('host-box').hidden = !host;
-    $('guest-box').hidden = host;
-    $('reset').hidden = !host;
-    if (host) {
-      const enough = players.length >= MIN_PLAYERS;
-      const start = $('start');
-      start.disabled = !enough || busy();
-      start.textContent = busy() ? '카드 돌리는 중…' : topicLabel() + ' 카드 돌리기 · ' + players.length + '명';
-      $('start-note').textContent = enough ? '자리에 없는 이름은 옆의 ×를 눌러 빼 주세요.' : '세 명 이상 모이면 시작할 수 있어요.';
-      paintTopics();
-    } else {
-      const hp = hostPlayer();
-      $('guest-msg').textContent = !room.synced || !room.players.has(me.id) ? '대기실에 들어가는 중이에요.'
-        : hp ? '방장 ' + hp.nick + ' 님이 주제를 고르고 있어요.'
-        : '지금은 방장이 없어요.';
+    const host = state.made === room.rid && state.shared !== room.rid;
+    $('share-box').hidden = !host && $('share-manual').hidden;
+  },
+  topics() {
+    $('roster-line').textContent = room.names[mine.me] + ' 님으로 들어왔어요 · 모두 ' + room.names.length + '명: ' + room.names.join(', ');
+    let done = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('#topics-live button[data-play]'), b => {
+      const id = b.dataset.play, played = mine.played[id] !== undefined;
+      if (played) done++;
+      b.classList.toggle('done', played);
+      b.classList.toggle('picked', id === pickId);
+      if (played) b.setAttribute('aria-label', TOPIC_BY_ID[id].name + ', 이미 한 주제'); else b.removeAttribute('aria-label');
+    });
+    $('lbl-topic-live').textContent = '주제 ' + TOPICS.length + '개' + (done ? ' · ✓는 이미 한 주제' : '');
+    $('share-box-2').hidden = !(state.made === room.rid && state.shared !== room.rid);
+    const picked = TOPIC_BY_ID[pickId];
+    $('pick-box').hidden = !picked;
+    if (picked) {
+      $('pick-text').textContent = '뽑힌 주제는 ‘' + picked.name + '’. 모두에게 말해 주고 다 같이 눌러요.';
+      $('pick-go').textContent = '‘' + picked.name + '’ 카드 받기';
     }
-    const inRoom = room.players.has(me.id);
-    $('claim-host').hidden = host || !inRoom || !!hostPlayer();
-    $('claim-host').disabled = busy();
-    $('take-host').hidden = host || !inRoom || !hostPlayer();
-    $('take-host').disabled = busy();
+    $('pick').textContent = picked ? '방장용: 다른 주제로 다시 뽑기' : '방장용: 주제 뽑아 주기';
+    const again = TOPIC_BY_ID[againId];
+    $('again-back').hidden = !again;
+    if (again) $('again-title').textContent = '‘' + again.name + '’' + (jong(again.name) ? '은' : '는') + ' 이미 한 주제예요';
   },
   card() {
-    const r = activeRound();
+    const r = curRound();
     if (!r) return;
-    const mine = r.players.some(p => p.id === me.id);
-    const liar = r.liar === me.id;
-    const nameOf = id => { const p = r.players.find(x => x.id === id); return p ? p.nick : '누군가'; };
-    if (shownRid !== r.rid) {
-      shownRid = r.rid;
-      liveStamp.cover(true);
-      liveStamp.set(cardFor(liar, r.word, state.nick));
-      warmFont(r.word + '라이어');
-      $('reveal-confirm').hidden = true;
-    }
-    $('card-nick').textContent = state.nick;
-    $('tag-topic').textContent = '주제 ' + r.topicName;
-    $('tag-n').textContent = r.players.length + '명';
-    const hp = hostPlayer();
-    $('tag-host').textContent = hp ? '방장 ' + hp.nick : '방장 없음';
-    $('tag-host').hidden = false;
-    $('live-card').hidden = !mine;
-    $('watch-box').hidden = mine;
-    $('first-name').textContent = nameOf(r.first);
-    $('result').hidden = !r.revealed;
-    $('res-liar').textContent = nameOf(r.liar);
-    $('res-word').textContent = r.word;
-    $('res-you').hidden = !(liar && mine);
-    const host = amHost();
-    $('host-actions').hidden = !host;
-    $('guest-wait').hidden = host;
-    $('take-host-2').hidden = host || !room.players.has(me.id);
-    $('take-host-2').disabled = busy();
-    if (host) {
-      const confirming = !$('reveal-confirm').hidden;
-      $('reveal').hidden = r.revealed || confirming;
-      $('reveal').disabled = busy();
-      $('reveal-yes').disabled = busy();
-      const end = $('end');
-      end.disabled = busy();
-      end.classList.toggle('primary', r.revealed);
-      end.classList.toggle('line', !r.revealed);
-    }
+    const meName = room.names[mine.me], liar = r.liar === mine.me;
+    $('card-nick').textContent = meName;
+    $('tag-topic').textContent = '주제 ' + r.topic.name;
+    $('tag-n').textContent = room.names.length + '명';
+    const key = room.rid + '|' + mine.me + '|' + r.topic.id + '|' + r.k;
+    if (shownRound !== key) { liveStamp.cover(true); shownRound = key; }
+    liveStamp.set(cardFor(liar, r.word, meName));
+    $('first-name').textContent = room.names[r.first];
+    $('mark-name').textContent = r.mark;
+    $('result').hidden = !mine.revealed;
+    $('res-liar').textContent = mine.revealed ? room.names[r.liar] : '';
+    $('res-word').textContent = mine.revealed ? r.word : '';
+    $('res-you').hidden = !(mine.revealed && liar);
+    $('reveal').hidden = mine.revealed || ui.confirm;
+    $('reveal-confirm').hidden = mine.revealed || !ui.confirm;
+    const next = $('next');
+    next.classList.toggle('primary', mine.revealed);
+    next.classList.toggle('line', !mine.revealed);
+    $('sync-box').hidden = !ui.sync;
+    $('sync-now').textContent = '지금 판 이름: ' + r.mark + ' (이 주제 ' + (r.k + 1) + '번째 판)';
+    $('sync-prev').disabled = r.k === 0;
+    $('wrong-topic').hidden = mine.revealed || !mine.cur.fresh;
+    $('sync-open').hidden = ui.sync;
   },
   psetup() {
     const names = passNames();
@@ -1155,81 +1102,175 @@ const paint = {
   }
 };
 
-/* ───────── 입장 ───────── */
-$('f-enter').addEventListener('submit', e => {
+/* ───────── 첫 화면: 초대 링크 만들기 ───────── */
+$('names').addEventListener('input', e => { state.names = e.target.value.slice(0, 400); namesErr = ''; paint.home(); save(); });
+$('f-make').addEventListener('submit', e => {
   e.preventDefault();
-  const v = cleanNick($('nick').value);
-  if (!v) { $('nick-err').hidden = false; focusEl($('nick')); return; }
-  $('nick-err').hidden = true;
-  showEnterNote('');
-  editingNick = false;
-  state.mode = 'live'; state.nick = v; state.joined = true;
-  room.meKicked = false; joinSentAt = 0; joinWait = 4000; joinFails = 0;
-  startLive();
-  show('lobby');
-  queueLive();
+  state.names = $('names').value.slice(0, 400);
+  const p = Core.parseNames(state.names, MAX_PLAYERS);
+  if (p.names.length < MIN_PLAYERS) {
+    namesErr = p.names.length
+      ? '세 명 이상 적어 주세요. 지금은 ' + p.names.length + '명이에요. 이름 사이는 쉼표나 띄어쓰기로 나눠요.'
+      : '이름을 적어 주세요. 세 명 이상이어야 해요.';
+    paint.home(); save();
+    focusEl($('names'));
+    return;
+  }
+  namesErr = '';
+  if (room && room.names.join(',') === p.names.join(',')) {
+    linkNote = '';
+    enterRoom();
+    toast('명단이 그대로라 초대 링크도 그대로예요.');
+    return;
+  }
+  const made = Core.makeRoom(randId(5), p.names);
+  if (!made) { namesErr = '이름에 쓸 수 없는 글자가 있어요. 한글이나 영어로 적어 주세요.'; paint.home(); return; }
+  room = made; mine = freshMine();
+  pickId = ''; againId = ''; againFrom = null; resetUi();
+  linkNote = '';
+  state.made = made.rid; state.shared = ''; state.names = p.names.join(', ');
+  $('share-manual').hidden = true;
+  setLink(made.data);
+  state.mode = 'link';
+  show('who');
+  if (p.renamed) toast('같은 이름이 있어서 뒤에 숫자를 붙였어요.');
 });
-$('nick').addEventListener('input', e => { if (e.target.value.trim()) $('nick-err').hidden = true; });
-$('to-pass').addEventListener('click', () => { editingNick = false; state.mode = 'pass'; show('psetup'); });
+function toEdit() {
+  if (room) { state.names = room.names.join(', '); linkNote = 'edit'; }
+  namesErr = '';
+  show('home', { focus: 'names' });
+}
+function toPass() {
+  state.mode = 'pass';
+  if (!passNames().length) state.p.names = (room ? room.names : Core.parseNames(state.names, MAX_PLAYERS).names).join(', ');
+  show('psetup');
+}
+$('home-back').addEventListener('click', () => { linkNote = ''; namesErr = ''; enterRoom(); });
+/* 링크를 눌러도 방으로 안 들어와지는 앱에서는, 초대 링크 글자를 붙여 넣어 들어옵니다. */
+function usePasted() {
+  const text = $('paste').value.trim(), note = $('paste-note');
+  const m = /[#&?]r=([A-Za-z0-9_%-]+)/.exec(text);
+  const r = m ? roomFrom(m[1]) : roomFrom(text);
+  if (!r) {
+    note.textContent = text ? '초대 링크를 알아보지 못했어요. 링크를 처음부터 끝까지 복사했는지 봐 주세요.' : '초대 링크를 붙여 넣어 주세요.';
+    note.classList.add('err'); note.hidden = false;
+    focusEl($('paste'));
+    return;
+  }
+  note.hidden = true; $('paste').value = '';
+  openRoom(r); linkNote = ''; namesErr = '';
+  setLink(r.data);
+  enterRoom();
+}
+$('paste-go').addEventListener('click', usePasted);
+$('paste').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); usePasted(); } });
+$('to-pass').addEventListener('click', toPass);
+$('to-pass-2').addEventListener('click', toPass);
 
-/* ───────── 대기실 ───────── */
-$('roster').addEventListener('click', e => {
-  const b = e.target.closest('button[data-kick]');
-  if (b && amHost()) send({ v: 1, t: 'kick', id: b.dataset.kick, by: me.id }, 1200);
+/* ───────── 누구세요? ───────── */
+$('who-list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-who]');
+  if (!b || !room) return;
+  const i = Number(b.dataset.who);
+  if (!(i >= 0 && i < room.names.length)) return;
+  mine.me = i;
+  resetUi();
+  enterRoom();
 });
-function takeHost() { if (room.players.has(me.id)) send({ v: 1, t: 'host', id: me.id }, 1500); }
-$('take-host').addEventListener('click', takeHost);
-$('claim-host').addEventListener('click', takeHost);
-$('take-host-2').addEventListener('click', takeHost);
-$('start').addEventListener('click', () => {
-  const players = Array.from(room.players.values()).slice(0, MAX_PLAYERS);
-  if (!amHost() || players.length < MIN_PLAYERS || busy()) return;
-  const topic = chosenTopic();
-  const used = new Set(room.used);
-  localUsed.forEach(k => used.add(k));
-  const word = pickWord(topic, used);
-  localUsed.add(topic.id + '|' + word); saveUsed();
-  send({
-    v: 1, t: 'round', rid: randId(8), topic: [topic.id, topic.name], word,
-    liar: players[randInt(players.length)].id, first: players[randInt(players.length)].id,
-    players: players.map(p => [p.id, p.nick]), by: me.id
-  }, 4000);
-});
-$('reset').addEventListener('click', () => { if (amHost()) send({ v: 1, t: 'reset', by: me.id }, 1500).then(ok => { if (ok) toast('명단을 새로 받는 중이에요. 화면을 켜 둔 사람만 다시 들어와요.'); }); });
-$('invite').addEventListener('click', async () => {
-  const link = location.origin + location.pathname + (ROOM ? '?room=' + ROOM : '');   // 시험용 표시(as)는 빼고 보냅니다
-  try { if (navigator.share) { await navigator.share({ title: '크리스마스 라이어 게임', text: '링크로 들어와 닉네임만 적으면 돼요!', url: link }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-  toast(await copyText(link) ? '링크를 복사했어요. 단톡방에 붙여 넣으세요.' : '복사가 막혀 있어요. 주소창의 주소를 보내 주세요.');
-});
-$('edit-nick').addEventListener('click', () => { showEnterNote(''); editingNick = true; show('enter', { focus: 'nick' }); });
-$('leave').addEventListener('click', () => {
-  if (relay && room.players.has(me.id)) relay.publish({ v: 1, t: 'leave', id: me.id });
-  state.joined = false; joinSentAt = Date.now();
-  showEnterNote('대기실에서 나왔어요.');
-  show('enter');
-});
-$('net-retry').addEventListener('click', () => {
-  if (connState === 'down') { downSince = Date.now(); connState = 'wait'; }
-  joinFails = 0; joinWait = 4000; joinSentAt = 0; sendTrouble = false;
-  paint.lobby();
-  if (relay) relay.retryNow();
-  queueLive();
-});
-$('net-pass').addEventListener('click', () => { state.mode = 'pass'; show('psetup'); });
+$('who-edit').addEventListener('click', toEdit);
+$('share-1').addEventListener('click', shareInvite);
+$('share-2').addEventListener('click', shareInvite);
+$('share-3').addEventListener('click', shareInvite);
 
-/* ───────── 내 카드 (각자 폰) ───────── */
-$('reveal').addEventListener('click', () => { $('reveal-confirm').hidden = false; paint.card(); focusEl($('reveal-no')); });
-$('reveal-no').addEventListener('click', () => { $('reveal-confirm').hidden = true; paint.card(); focusEl($('reveal')); });
+/* ───────── 주제 누르기 ───────── */
+function deal(id, k, fresh) {
+  mine.played[id] = k;
+  mine.cur = { t: id, k, fresh: !!fresh };
+  mine.revealed = false;
+  pickId = ''; againId = ''; againFrom = null;
+  resetUi();
+  const r = curRound();
+  warmFont(r.word + '라이어');
+  show('card', { force: true });
+}
+function tapTopic(id, from) {
+  if (!room || !mine || mine.me < 0 || !TOPIC_BY_ID[id]) return;
+  if (mine.played[id] === undefined) { deal(id, 0, true); return; }
+  againId = id; againFrom = from || null;
+  paint.topics();
+  focusEl($('again-view'));
+}
+function closeAgain() {
+  const back = againFrom;
+  againId = ''; againFrom = null;
+  paint.topics();
+  focusEl(back);
+}
+$('topics-live').addEventListener('click', e => {
+  const b = e.target.closest('button[data-play]');
+  if (b) tapTopic(b.dataset.play, b);
+});
+$('pick').addEventListener('click', () => {
+  if (!mine) return;
+  let pool = TOPICS.filter(t => mine.played[t.id] === undefined);
+  if (!pool.length) pool = TOPICS.slice();
+  if (pool.length > 1) pool = pool.filter(t => t.id !== pickId);
+  pickId = pool[randInt(pool.length)].id;
+  paint.topics();
+  $('sr').textContent = '뽑힌 주제는 ' + TOPIC_BY_ID[pickId].name;
+});
+$('pick-go').addEventListener('click', () => { if (pickId) tapTopic(pickId, $('pick-go')); });
+$('again-no').addEventListener('click', closeAgain);
+$('again-back').addEventListener('click', e => { if (e.target === $('again-back')) closeAgain(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && againId) closeAgain(); });
+$('again-view').addEventListener('click', () => { if (againId && mine) deal(againId, mine.played[againId], false); });
+$('again-yes').addEventListener('click', () => { if (againId && mine) deal(againId, Math.min(998, mine.played[againId] + 1), true); });
+$('change-me').addEventListener('click', () => show('who'));
+$('edit-room').addEventListener('click', toEdit);
+
+/* ───────── 내 카드 ───────── */
+function intoView(el) {
+  focusEl(el);
+  try { el.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); } catch (e) {}
+}
+$('reveal').addEventListener('click', () => { ui.confirm = true; paint.card(); focusEl($('reveal-no')); });
+$('reveal-no').addEventListener('click', () => { ui.confirm = false; paint.card(); focusEl($('reveal')); });
 $('reveal-yes').addEventListener('click', () => {
-  const r = activeRound();
-  if (!r || !amHost()) return;
-  $('reveal-confirm').hidden = true;
-  send({ v: 1, t: 'reveal', rid: r.rid, by: me.id }, 2000);
+  if (!mine || !mine.cur) return;
+  mine.revealed = true; ui.confirm = false; ui.sync = false;
+  liveStamp.cover(true);
+  paint.card(); save();
+  intoView($('result'));
 });
-$('end').addEventListener('click', () => {
-  const r = activeRound();
-  if (r && amHost()) send({ v: 1, t: 'end', rid: r.rid, by: me.id }, 2000);
+$('next').addEventListener('click', () => {
+  if (!mine) return;
+  mine.cur = null; mine.revealed = false;
+  resetUi();
+  show('topics');
 });
+$('wrong-topic').addEventListener('click', () => {
+  const c = mine && mine.cur;
+  if (!c) return;
+  if (c.fresh) { if (c.k > 0) mine.played[c.t] = c.k - 1; else delete mine.played[c.t]; }
+  mine.cur = null; mine.revealed = false;
+  resetUi();
+  show('topics');
+  toast('방금 카드는 없던 걸로 했어요. 주제를 다시 눌러 주세요.');
+});
+$('sync-open').addEventListener('click', () => { ui.sync = true; paint.card(); intoView($('sync-box')); });
+$('sync-close').addEventListener('click', () => { ui.sync = false; paint.card(); focusEl($('sync-open')); });
+function shiftRound(d) {
+  const c = mine && mine.cur;
+  if (!c) return;
+  const k = c.k + d;
+  if (k < 0 || k > 998) return;
+  c.k = k; c.fresh = false;
+  mine.played[c.t] = k; mine.revealed = false; ui.confirm = false;
+  paint.card(); save();
+  $('sr').textContent = '판 이름 ' + curRound().mark;
+}
+$('sync-prev').addEventListener('click', () => shiftRound(-1));
+$('sync-next').addEventListener('click', () => shiftRound(1));
 
 /* ═════════ 한 폰으로 돌려 보기 ═════════ */
 function passNames() {
@@ -1248,7 +1289,7 @@ $('p-start').addEventListener('click', () => {
   warmFont(word + '라이어');
   show('ppass', { force: true });
 });
-$('p-back').addEventListener('click', () => { state.mode = 'live'; if (state.nick && state.joined) { startLive(); routeLive(); queueLive(); } else show('enter'); });
+$('p-back').addEventListener('click', () => { state.mode = 'link'; enterRoom(); });
 passStamp.onFlip(up => { const r = state.p.round; if (up && r && state.screen === 'ppass' && !r.seen) { r.seen = true; $('p-next').disabled = false; save(); } });
 $('p-next').addEventListener('click', () => {
   const r = state.p.round;
@@ -1274,6 +1315,7 @@ $('p-reveal-yes').addEventListener('click', () => {
   try { box.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); } catch (e) {}
 });
 $('p-again').addEventListener('click', () => { state.p.round = null; state.p.revealed = false; show('psetup'); });
+
 
 /* ───────── 내리는 눈 ───────── */
 (() => {
@@ -1325,14 +1367,43 @@ $('p-again').addEventListener('click', () => { state.p.round = null; state.p.rev
   raf = requestAnimationFrame(tick);
 })();
 
+
 /* ───────── 시작 ───────── */
+function prune() {      // 닷새 넘게 안 쓴 방 기록은 지웁니다
+  try {
+    const now = Date.now(), old = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k.indexOf(K_ROOM) !== 0) continue;
+      let at = 0;
+      try { at = Number(JSON.parse(localStorage.getItem(k)).at) || 0; } catch (e) {}
+      if (now - at > 5 * 864e5) old.push(k);
+    }
+    old.forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
+}
+window.addEventListener('hashchange', () => {
+  const link = readLink();
+  if (link.status === 'ok') {
+    if (room && room.data === link.room.data) return;
+    openRoom(link.room); linkNote = '';
+    enterRoom({ force: true });
+  } else if (link.status === 'bad' || room) {
+    closeRoom(); linkNote = link.status === 'bad' ? 'bad' : '';
+    state.mode = 'link';
+    show('home', { force: true });
+  }
+});
 (() => {
   const prefs = store.get('localStorage', K_PREFS) || {};
   const sess = store.get('sessionStorage', K_SESSION) || {};
   const pick = (a, b) => a !== undefined && a !== null ? a : b;
-  state.nick = cleanNick(pick(sess.nick, prefs.nick));
+  const typed = pick(sess.names, prefs.names);
+  if (typeof typed === 'string') state.names = typed.slice(0, 400);
   const topic = pick(sess.topic, prefs.topic);
   if (topic === 'random' || TOPIC_BY_ID[topic]) state.topic = topic;
+  if (typeof sess.made === 'string') state.made = sess.made.slice(0, 20);
+  if (typeof sess.shared === 'string') state.shared = sess.shared.slice(0, 20);
   const sp = sess.p || {};
   const n = Number(pick(sp.n, prefs.pn));
   if (n >= MIN_PLAYERS && n <= MAX_PLAYERS) state.p.n = Math.floor(n);
@@ -1343,20 +1414,22 @@ $('p-again').addEventListener('click', () => { state.p.round = null; state.p.rev
     state.p.round = { topicId: String(r.topicId || ''), topicName: String(r.topicName || ''), word: r.word, names: r.names.map(cleanNick), liar: r.liar, first: r.first >= 0 && r.first < r.names.length ? r.first : 0, i: r.i, seen: !!r.seen };
     state.p.revealed = !!sp.revealed;
   }
+  prune();
+  const link = readLink();
+  if (link.status === 'ok') openRoom(link.room);
+  else if (link.status === 'bad') linkNote = 'bad';
   paintTopics();
-  if (sess.mode === 'pass') {
+  const sameRoom = (typeof sess.at === 'string' ? sess.at : '') === (room ? room.data : '');
+  if (sess.mode === 'pass' && sameRoom && link.status !== 'bad') {
     state.mode = 'pass';
     const scr = (sess.screen === 'ppass' || sess.screen === 'pplay') && state.p.round ? sess.screen : 'psetup';
     show(scr, { animate: false, focus: false, force: true });
-  } else if (state.nick && sess.joined) {
-    state.joined = true;
-    startLive();
-    show('lobby', { animate: false, focus: false, force: true });
   } else {
-    show('enter', { animate: false, focus: false, force: true });
+    enterRoom({ animate: false, focus: false, force: true });
   }
 })();
 })();
+
 </script>
 </body>
 </html>
