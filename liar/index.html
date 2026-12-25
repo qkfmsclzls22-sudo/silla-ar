@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- 친구들과 하는 라이어 게임. 경주트립 AR 콘텐츠와는 별개인 독립 페이지입니다.
-     폰끼리 이어 주는 서버를 쓰지 않습니다. 이름은 초대 링크의 # 뒤에만 실리고 어디로도 보내지 않습니다. -->
+     방장이 고른 주제(와 몇 번째 판인지)만 공개 중계 서버(HiveMQ, EMQX)를 거쳐 다른 폰에 전합니다.
+     이름은 초대 링크의 # 뒤에만 실리고 어디로도 보내지 않습니다. -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -184,6 +185,12 @@ textarea{font:inherit;color:inherit}
 .sheet .panel{width:100%;max-width:25rem}
 .paste{display:flex;flex-direction:column;gap:.75rem;padding:.25rem 0 .5rem}
 .paste .note.err{color:#ffb4a8}
+.roster li.in{box-shadow:inset 0 0 0 2px var(--gold);color:var(--gold)}
+.roster li.in::after{content:"\2713"}
+.roster li.out{opacity:.5}
+.head .roster{margin-top:.25rem}
+.head .roster li{min-height:2.125rem;padding:.125rem .75rem;font-size:.9375rem}
+.conn[data-s="on"]{color:#bfeccb}
 </style>
 </head>
 <body>
@@ -232,7 +239,7 @@ textarea{font:inherit;color:inherit}
   <ol class="steps" aria-label="진행 순서">
     <li><span>방장이 이름을 적어 <em>초대 링크</em>를 만들고 단톡방에 보내요.</span></li>
     <li><span>각자 링크로 들어와 <em>자기 이름</em>을 눌러요.</span></li>
-    <li><span>방장이 말한 주제를 <em>다 같이</em> 누르면 각자 카드가 나와요. 한 명만 라이어예요.</span></li>
+    <li><span>방장이 주제를 고르면 <em>모두의 폰</em>에 카드가 바로 떠요. 한 명만 라이어예요.</span></li>
   </ol>
   <div class="links">
     <button class="btn text" type="button" id="home-back" hidden>고치지 않고 돌아가기</button>
@@ -271,8 +278,11 @@ textarea{font:inherit;color:inherit}
 <section class="screen" id="s-topics" aria-labelledby="t-topics" hidden>
   <header class="head">
     <h2 id="t-topics" tabindex="-1">주제를 눌러 주세요</h2>
-    <p class="lede">방장이 말한 주제를 다 같이 누르면 각자 카드가 나와요.</p>
+    <p class="lede" id="topics-lede">방장이 말한 주제를 다 같이 누르면 각자 카드가 나와요.</p>
+    <p class="conn" id="conn" data-s="wait" role="status" hidden><i aria-hidden="true"></i><span id="conn-text">연결하는 중…</span></p>
     <p class="note pine" id="roster-line">명단</p>
+    <ul class="roster" id="here-list" aria-label="들어온 사람" hidden></ul>
+    <p class="note pine" id="absent-note" hidden>아직 안 들어온 사람</p>
   </header>
   <div class="ticket" id="share-box-2" hidden>
     <p>아직 초대 링크를 안 보냈다면<br>단톡방에 보내 주세요.</p>
@@ -283,11 +293,17 @@ textarea{font:inherit;color:inherit}
     <p id="pick-text">뽑힌 주제</p>
     <button class="btn primary" type="button" id="pick-go">카드 받기</button>
   </div>
-  <div class="panel">
+  <div class="ticket" id="wait-box" hidden>
+    <p>방장이 아직 안 보여요.<br>방장 폰에 이 게임 화면이 켜져 있어야 해요.</p>
+    <p class="note pine">본인이 방장이라면 아래 ‘내가 방장 하기’를 눌러 주세요.</p>
+  </div>
+  <div class="panel" id="topics-panel">
     <span class="label" id="lbl-topic-live">주제</span>
     <div id="topics-live" role="group" aria-labelledby="lbl-topic-live"></div>
   </div>
   <div class="links">
+    <button class="btn text" type="button" id="manual-toggle" hidden>주제 직접 누르기</button>
+    <button class="btn text" type="button" id="take-host" hidden>내가 방장 하기</button>
     <button class="btn text" type="button" id="share-2">초대 링크 보내기</button>
     <button class="btn text" type="button" id="change-me">이름 바꾸기</button>
     <button class="btn text" type="button" id="edit-room">명단 고치기 (방장)</button>
@@ -335,16 +351,18 @@ textarea{font:inherit;color:inherit}
     <button class="btn primary" type="button" id="reveal">정답 공개</button>
     <div class="panel" id="reveal-confirm" hidden>
       <h3>정답을 공개할까요?</h3>
-      <p class="note">모두 지목을 마친 뒤에 눌러 주세요. 이 화면에 라이어와 제시어가 나와요.</p>
+      <p class="note" id="reveal-note">모두 지목을 마친 뒤에 눌러 주세요. 이 화면에 라이어와 제시어가 나와요.</p>
       <div class="pair">
         <button class="btn line" type="button" id="reveal-no">아직이에요</button>
         <button class="btn primary" type="button" id="reveal-yes">공개하기</button>
       </div>
     </div>
     <button class="btn line" type="button" id="next">다음 판 (주제 고르기)</button>
+    <p class="note pine center" id="guest-note" hidden>정답 공개와 다음 판은 방장이 눌러요.</p>
   </div>
   <div class="rules-slot"></div>
   <div class="links">
+    <button class="btn text" type="button" id="manual-card" hidden>방장 폰이 안 될 때 직접 넘기기</button>
     <button class="btn text" type="button" id="wrong-topic">주제를 잘못 눌렀어요</button>
     <button class="btn text" type="button" id="sync-open">판 이름이 달라요</button>
   </div>
@@ -441,7 +459,7 @@ textarea{font:inherit;color:inherit}
 <div class="sheet" id="again-back" hidden>
   <div class="panel" id="again-box" role="dialog" aria-modal="true" aria-labelledby="again-title" tabindex="-1">
     <h3 id="again-title">이미 한 주제예요</h3>
-    <p class="note">새 판으로 한 번 더 하려면 모두가 같이 ‘한 번 더’를 눌러야 같은 판이 나와요.</p>
+    <p class="note" id="again-note">새 판으로 한 번 더 하려면 모두가 같이 ‘한 번 더’를 눌러야 같은 판이 나와요.</p>
     <div class="pair">
       <button class="btn line" type="button" id="again-view">아까 카드 보기</button>
       <button class="btn primary" type="button" id="again-yes">한 번 더</button>
@@ -719,7 +737,9 @@ const Core = (() => {
     return { word: topic.words[words[k % words.length]], liar: deck[ti], first, mark: (base + k * 7) % MARKS };
   }
   const markName = i => COLORS[i % COLORS.length] + ' ' + THINGS[Math.floor(i / COLORS.length) % THINGS.length];
-  return { parseNames, cleanName, pack, unpack, makeRoom, round, markName, MARKS };
+  /* 중계 서버로 오가는 짧은 글에 붙이는 표시. 초대 링크를 가진 폰만 만들 수 있어요. */
+  const sign = (room, text) => ('0000000' + hasher('sig|' + room.key + '|' + text)().toString(16)).slice(-8);
+  return { parseNames, cleanName, pack, unpack, makeRoom, round, markName, sign, MARKS };
 })();
 /*CORE-END*/
 
@@ -739,10 +759,12 @@ let mine = null;         // 이 폰만의 기록 { me, played: {주제: 몇 번�
 let linkNote = '';       // 첫 화면 안내: bad(링크가 잘못됨) / edit(명단 고치는 중)
 let namesErr = '';
 let pickId = '', againId = '', againFrom = null, shownRound = '';
-const ui = { confirm: false, sync: false };
+const ui = { confirm: false, sync: false, manual: false, manualCard: false };
 const localUsed = new Set(store.get('localStorage', K_USED) || []);
 function saveUsed() { store.set('localStorage', K_USED, Array.from(localUsed).slice(-600)); }
-const freshMine = () => ({ me: -1, played: {}, cur: null, revealed: false });
+const freshMine = () => ({ me: -1, played: {}, cur: null, revealed: false, host: false, sync: null, left: 0 });
+const okSync = s => !!s && typeof s === 'object' && Number.isFinite(s.q) && s.q > 0 && s.q < 9e15 && (s.t === '' || !!TOPIC_BY_ID[s.t]) &&
+  okRound(s.k) && Number.isInteger(s.h) && s.h >= 0 && s.h < room.names.length;
 const okRound = k => Number.isInteger(k) && k >= 0 && k < 999;
 function loadMine() {
   const v = store.get('localStorage', K_ROOM + room.rid + AS) || {};
@@ -752,20 +774,23 @@ function loadMine() {
     Object.keys(v.played).forEach(id => { if (TOPIC_BY_ID[id] && okRound(v.played[id])) m.played[id] = v.played[id]; });
   }
   if (m.me >= 0 && v.cur && TOPIC_BY_ID[v.cur.t] && okRound(v.cur.k)) {
-    m.cur = { t: v.cur.t, k: v.cur.k, fresh: !!v.cur.fresh };
+    m.cur = { t: v.cur.t, k: v.cur.k, fresh: !!v.cur.fresh, auto: !!v.cur.auto };
     m.revealed = !!v.revealed;
   }
+  m.host = v.host === true;
+  if (okSync(v.sync)) m.sync = { q: v.sync.q, t: v.sync.t, k: v.sync.k, r: v.sync.r ? 1 : 0, h: v.sync.h };
+  if (Number.isFinite(v.left) && v.left > 0) m.left = v.left;
   return m;
 }
 function save() {
   state.at = room ? room.data : '';
   store.set('sessionStorage', K_SESSION, state);
   store.set('localStorage', K_PREFS, { names: state.names, topic: state.topic, pn: state.p.n, pnames: state.p.names });
-  if (room && mine) store.set('localStorage', K_ROOM + room.rid + AS, { me: mine.me, played: mine.played, cur: mine.cur, revealed: mine.revealed, at: Date.now() });
+  if (room && mine) store.set('localStorage', K_ROOM + room.rid + AS, { me: mine.me, played: mine.played, cur: mine.cur, revealed: mine.revealed, host: mine.host, sync: mine.sync, left: mine.left, at: Date.now() });
 }
-function resetUi() { ui.confirm = false; ui.sync = false; shownRound = ''; }
-function openRoom(r) { room = r; mine = loadMine(); pickId = ''; againId = ''; againFrom = null; resetUi(); }
-function closeRoom() { room = null; mine = null; pickId = ''; againId = ''; againFrom = null; resetUi(); }
+function resetUi() { ui.confirm = false; ui.sync = false; ui.manualCard = false; shownRound = ''; }
+function openRoom(r) { room = r; mine = loadMine(); pickId = ''; againId = ''; againFrom = null; ui.manual = false; resetUi(); startRelay(); }
+function closeRoom() { stopRelay(); room = null; mine = null; pickId = ''; againId = ''; againFrom = null; ui.manual = false; resetUi(); }
 
 /* ───────── 초대 링크 ───────── */
 function roomFrom(data) {
@@ -810,6 +835,235 @@ async function shareInvite() {
   if (state.screen === 'who' || state.screen === 'topics') paint[state.screen]();
 }
 
+/* ───────── 방장의 선택을 모든 폰에 전하기 ─────────
+   방장이 고른 주제(와 몇 번째 판인지, 정답 공개 여부)만 공개 중계 서버를 거쳐 다른 폰에 전합니다.
+   이름과 제시어는 보내지 않습니다. 카드는 여전히 각 폰이 초대 링크만으로 계산하므로,
+   연결이 안 되는 폰은 같은 주제를 직접 눌러도 똑같은 카드가 나옵니다. */
+const RELAYS = (() => {
+  const r = params.get('relay');
+  if (r === 'off') return [];
+  if (r && r.split(',').every(u => /^ws:\/\/(localhost|127\.0\.0\.1):\d+$/.test(u))) return r.split(',');   // 시험용
+  return ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+})();
+/* MQTT 3.1.1 을 웹소켓으로, 꼭 필요한 부분만: 연결, 구독, 보내기, 받기, 살아 있는지 확인 */
+function mqttLine(url, subs, on) {
+  let ws = null, up = false, stopped = false, wait = 800, retryT = 0, pingT = 0, openT = 0, lastIn = 0, pile = new Uint8Array(0);
+  const str = text => { const out = [text.length >> 8, text.length & 255]; for (let i = 0; i < text.length; i++) out.push(text.charCodeAt(i) & 255); return out; };
+  function frame(head, body) {
+    const out = [head];
+    let n = body.length;
+    do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; out.push(d); } while (n > 0);
+    return new Uint8Array(out.concat(body));
+  }
+  function send(head, body) {
+    try { if (ws && ws.readyState === 1) { ws.send(frame(head, body)); return true; } } catch (e) {}
+    return false;
+  }
+  function drop() {
+    const was = up, sock = ws;
+    up = false; ws = null;
+    clearInterval(pingT); clearTimeout(openT);
+    if (sock) { sock.onopen = sock.onmessage = sock.onclose = sock.onerror = null; try { sock.close(); } catch (e) {} }
+    if (was) on.down();
+  }
+  function again() {
+    if (stopped) return;
+    clearTimeout(retryT);
+    retryT = setTimeout(open, wait + Math.random() * 400);
+    wait = Math.min(wait * 1.7, 8000);
+  }
+  function open() {
+    if (stopped) return;
+    clearTimeout(retryT);
+    drop();
+    let sock;
+    try { sock = new WebSocket(url, 'mqtt'); } catch (e) { again(); return; }
+    ws = sock; sock.binaryType = 'arraybuffer'; pile = new Uint8Array(0);
+    openT = setTimeout(() => { if (ws === sock && !up) { drop(); again(); } }, 9000);
+    sock.onopen = () => {
+      if (ws !== sock) return;
+      lastIn = Date.now();
+      send(0x10, str('MQTT').concat([4, 2, 0, 30], str('gj' + randId(12))));      // 3.1.1, 새 세션, 30초마다 살아 있음 확인
+    };
+    sock.onmessage = e => { if (ws !== sock) return; lastIn = Date.now(); take(new Uint8Array(e.data)); };
+    sock.onclose = sock.onerror = () => { if (ws !== sock) return; drop(); again(); };
+  }
+  function take(chunk) {
+    const merged = new Uint8Array(pile.length + chunk.length);
+    merged.set(pile); merged.set(chunk, pile.length);
+    pile = merged;
+    for (;;) {
+      if (pile.length < 2) return;
+      let len = 0, mult = 1, i = 1, d = 0, whole = false;
+      while (i < pile.length && i < 5) { d = pile[i++]; len += (d & 127) * mult; mult *= 128; if (!(d & 128)) { whole = true; break; } }
+      if (!whole) { if (i >= 5) { drop(); again(); } return; }
+      if (pile.length < i + len) return;
+      const head = pile[0], body = pile.slice(i, i + len);
+      pile = pile.slice(i + len);
+      handle(head, body);
+      if (!ws) return;
+    }
+  }
+  function handle(head, body) {
+    const type = head >> 4;
+    if (type === 2) {                                         // 연결 수락
+      if (body.length < 2 || body[1] !== 0) { drop(); again(); return; }
+      let sub = [0, 1];
+      subs.forEach(t => { sub = sub.concat(str(t), [0]); });
+      send(0x82, sub);
+      up = true; wait = 800;
+      clearTimeout(openT); clearInterval(pingT);
+      pingT = setInterval(() => {
+        if (Date.now() - lastIn > 50000) { drop(); again(); return; }
+        send(0xC0, []);
+      }, 15000);
+      on.up();
+    } else if (type === 3) {                                  // 글이 옴
+      if (body.length < 2) return;
+      const qos = head >> 1 & 3, tl = body[0] << 8 | body[1];
+      const start = 2 + tl + (qos ? 2 : 0);
+      if (start > body.length) return;
+      let topic = '', text = '';
+      for (let j = 2; j < 2 + tl; j++) topic += String.fromCharCode(body[j]);
+      for (let j = start; j < body.length; j++) text += String.fromCharCode(body[j]);
+      on.message(topic, text, !!(head & 1));
+    }
+  }
+  open();
+  return {
+    isUp: () => up,
+    publish: (topic, text, retain) => up && send(retain ? 0x31 : 0x30, str(topic).concat(str(text).slice(2))),
+    wake() {                                                   // 화면으로 돌아왔을 때: 끊겼거나 한참 조용했으면 바로 다시 잇습니다
+      if (stopped) return;
+      if (!ws || ws.readyState > 1 || (up && Date.now() - lastIn > 20000)) { wait = 800; open(); }
+      else if (up) send(0xC0, []);
+    },
+    stop() { stopped = true; clearTimeout(retryT); drop(); }
+  };
+}
+let lines = [], lineRoom = '', beatT = 0, beatN = 0, hostSeen = 0, downSince = 0, liveSig = '';
+const here = {};                                              // 이름 번호 → 마지막으로 본 때
+const channel = kind => 'gjliar/1/' + room.rid + '/' + kind;
+const relayUp = () => lines.some(l => l.isUp());
+const isHere = i => !!here[i] && Date.now() - here[i] < 15000;
+const stateSig = s => Core.sign(room, 's|' + s.q + '|' + s.t + '|' + s.k + '|' + s.r + '|' + s.h);
+function publishAll(kind, obj, retain) {
+  const text = JSON.stringify(obj);
+  let sent = false;
+  lines.forEach(l => { if (l.publish(channel(kind), text, retain)) sent = true; });
+  return sent;
+}
+function sendState() {
+  const s = mine && mine.sync;
+  if (!room || !s || !s.q) return;
+  publishAll('s', { q: s.q, t: s.t, k: s.k, r: s.r, h: s.h, x: stateSig(s) }, true);
+}
+function sendHere() {
+  if (!room || !mine || mine.me < 0) return;
+  publishAll('p', { p: mine.me, x: Core.sign(room, 'p|' + mine.me) }, false);
+}
+/* 손님이 방장과 따로 손으로 고르면 표시해 둡니다 */
+function stepAway() { if (mine && !mine.host && mine.sync) mine.left = mine.sync.q; }
+/* 방장이 정합니다: 지금 주제와 몇 번째 판인지, 정답을 공개했는지 */
+function hostSet(t, k, r) {
+  if (!room || !mine || mine.me < 0) return;
+  mine.sync = { q: Math.max((mine.sync ? mine.sync.q : 0) + 1, Date.now()), t, k, r: r ? 1 : 0, h: mine.me };
+  sendState();
+}
+/* 방장이 정한 판을 이 폰에 맞춥니다. 바뀐 것: round(새 판) / reveal(정답 공개) / lobby(주제 고르는 중) / '' */
+function followHost(heard) {
+  const s = mine && mine.sync;
+  if (!room || !s || !s.q || mine.host || mine.me < 0 || state.mode !== 'link') return '';
+  if (heard) mine.left = 0; else if (mine.left === s.q) return '';        // 손으로 따로 고른 폰은 방장 소식이 다시 올 때까지 그대로 둡니다
+  if (s.t) {
+    if (!(mine.cur && mine.cur.t === s.t && mine.cur.k === s.k)) {
+      mine.played[s.t] = s.k;
+      mine.cur = { t: s.t, k: s.k, fresh: false, auto: true };
+      mine.revealed = !!s.r;
+      pickId = ''; againId = ''; againFrom = null; ui.manual = false;
+      resetUi();
+      return 'round';
+    }
+    mine.cur.auto = true; mine.cur.fresh = false;
+    if (s.r && !mine.revealed) { mine.revealed = true; ui.confirm = false; return 'reveal'; }
+    return state.screen === 'topics' ? 'round' : '';
+  }
+  if (mine.cur) { mine.cur = null; mine.revealed = false; resetUi(); return 'lobby'; }
+  return '';
+}
+function adopt(kind) {
+  if (!kind) return;
+  if (state.screen !== 'topics' && state.screen !== 'card') { save(); return; }
+  if (kind === 'reveal' && state.screen === 'card') { liveStamp.cover(true); paint.card(); save(); intoView($('result')); return; }
+  if (mine.cur) warmFont(curRound().word + '라이어');
+  show(mine.cur ? 'card' : 'topics', { force: true });
+}
+function liveStatus() {       // off: 중계 안 씀 / host: 방장이고 연결됨 / on: 방장과 연결됨 / nohost: 방장 소식 없음 / wait: 연결하는 중 / down: 연결 안 됨
+  if (!room || !mine || !RELAYS.length) return 'off';
+  if (!relayUp()) return Date.now() - downSince < 8000 ? 'wait' : 'down';
+  if (mine.host) return 'host';
+  return Date.now() - hostSeen < 10000 ? 'on' : 'nohost';
+}
+function refreshLive() {
+  if (!room || !mine) return;
+  const sig = liveStatus() + '|' + (mine.host ? 1 : 0) + '|' + room.names.map((x, i) => isHere(i) ? 1 : 0).join('');
+  if (sig === liveSig) return;
+  liveSig = sig;
+  if (state.screen === 'topics' || state.screen === 'card') paint[state.screen]();
+}
+function onLineMessage(topic, text, retained) {
+  if (!room || !mine) return;
+  let m;
+  try { m = JSON.parse(text); } catch (e) { return; }
+  if (!m || typeof m !== 'object') return;
+  if (topic === channel('p')) {
+    if (Number.isInteger(m.p) && m.p >= 0 && m.p < room.names.length && m.x === Core.sign(room, 'p|' + m.p)) { here[m.p] = Date.now(); refreshLive(); }
+    return;
+  }
+  if (topic !== channel('s')) return;
+  const s = { q: m.q, t: m.t, k: m.k, r: m.r ? 1 : 0, h: m.h };
+  if (!okSync(s) || m.x !== stateSig(s)) return;
+  if (!retained) { hostSeen = Date.now(); here[s.h] = Date.now(); }
+  const mineQ = mine.sync ? mine.sync.q : 0;
+  if (s.q > mineQ) {
+    const lost = mine.host && s.h !== mine.me;
+    if (lost) mine.host = false;
+    mine.sync = s;
+    adopt(followHost(true));
+    save();
+    if (lost) toast(room.names[s.h] + ' 님이 방장을 넘겨받았어요.');
+  } else if (s.q === mineQ && !retained) {
+    adopt(followHost(true));                                  // 방장이 살아 있으면 이 폰도 방장의 판을 봅니다
+  }
+  refreshLive();
+}
+function beat() {
+  if (!room || !mine) return;
+  beatN++;
+  if (mine.host && mine.me >= 0) sendState();
+  if (beatN % 2 === 0) sendHere();
+  refreshLive();
+}
+function startRelay() {
+  if (!room || !RELAYS.length || lineRoom === room.rid) return;
+  stopRelay();
+  lineRoom = room.rid; downSince = Date.now(); hostSeen = 0; liveSig = '';
+  const subs = [channel('s'), channel('p')];
+  lines = RELAYS.map(url => mqttLine(url, subs, {
+    up() { if (mine && mine.host) sendState(); sendHere(); refreshLive(); },
+    down() { if (!relayUp()) downSince = Date.now(); refreshLive(); },
+    message: onLineMessage
+  }));
+  beatT = setInterval(beat, 3000);
+}
+function stopRelay() {
+  lines.forEach(l => l.stop());
+  lines = []; lineRoom = '';
+  clearInterval(beatT);
+  Object.keys(here).forEach(k => { delete here[k]; });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { lines.forEach(l => l.wake()); refreshLive(); } });
+
 /* ───────── 화면 전환 ───────── */
 function show(name, opts) {
   opts = opts || {};
@@ -833,6 +1087,7 @@ function show(name, opts) {
 /* 각자 폰 방식에서 지금 보여야 할 화면으로 */
 function enterRoom(opts) {
   state.mode = 'link';
+  followHost();
   show(!room ? 'home' : mine.me < 0 ? 'who' : mine.cur ? 'card' : 'topics', opts);
 }
 
@@ -1007,7 +1262,43 @@ const paint = {
     $('share-box').hidden = !host && $('share-manual').hidden;
   },
   topics() {
-    $('roster-line').textContent = room.names[mine.me] + ' 님으로 들어왔어요 · 모두 ' + room.names.length + '명: ' + room.names.join(', ');
+    const live = liveStatus(), auto = live !== 'off', host = auto && !!mine.host;
+    const waiting = auto && !host && !ui.manual && live !== 'down';        // 손님: 방장이 고르기를 기다리는 화면
+    const meName = room.names[mine.me];
+    $('t-topics').textContent = waiting ? '방장이 주제를 고르는 중' : host ? '주제를 골라 주세요' : '주제를 눌러 주세요';
+    $('topics-lede').textContent = waiting ? '방장이 고르면 카드가 바로 떠요. 이 화면을 그대로 두세요.'
+      : host ? '누르면 모두의 폰에 카드가 바로 떠요.'
+      : '방장이 말한 주제를 다 같이 누르면 각자 카드가 나와요.';
+    const conn = $('conn');
+    conn.hidden = !auto;
+    if (auto) {
+      conn.dataset.s = live === 'host' || live === 'on' ? 'on' : live === 'down' ? 'down' : 'wait';
+      $('conn-text').textContent = live === 'host' ? '연결됨'
+        : live === 'on' ? '방장과 연결됨'
+        : live === 'nohost' ? '방장을 기다리는 중…'
+        : live === 'wait' ? '연결하는 중…'
+        : mine.host ? '연결이 안 돼요. 주제를 말로 알려 주면 각자 눌러도 같은 카드가 나와요.'
+        : '연결이 안 돼요. 방장이 말한 주제를 직접 눌러 주세요.';
+    }
+    const inRoom = room.names.map((x, i) => i === mine.me || isHere(i));
+    $('roster-line').textContent = host
+      ? '방장 ' + meName + ' 님 · 들어온 사람 ' + inRoom.filter(Boolean).length + '/' + room.names.length
+      : meName + ' 님으로 들어왔어요 · 모두 ' + room.names.length + '명: ' + room.names.join(', ');
+    const list = $('here-list');
+    list.hidden = !host;
+    list.textContent = '';
+    if (host) room.names.forEach((name, i) => {
+      const li = document.createElement('li');
+      li.className = inRoom[i] ? 'in' : 'out';
+      li.textContent = name;
+      const sr = document.createElement('span');
+      sr.className = 'sr'; sr.textContent = inRoom[i] ? ' 들어옴' : ' 아직';
+      li.appendChild(sr);
+      list.appendChild(li);
+    });
+    const missing = room.names.filter((x, i) => !inRoom[i]);
+    $('absent-note').hidden = !(host && live === 'host' && missing.length > 0);
+    $('absent-note').textContent = '아직 안 들어온 사람: ' + missing.join(', ') + '. 오늘 안 하는 사람이면 아래 ‘명단 고치기’로 빼 주세요. 그대로 두면 그 사람이 라이어로 뽑혀 라이어 없는 판이 나올 수 있어요.';
     let done = 0;
     Array.prototype.forEach.call(document.querySelectorAll('#topics-live button[data-play]'), b => {
       const id = b.dataset.play, played = mine.played[id] !== undefined;
@@ -1018,16 +1309,30 @@ const paint = {
     });
     $('lbl-topic-live').textContent = '주제 ' + TOPICS.length + '개' + (done ? ' · ✓는 이미 한 주제' : '');
     $('share-box-2').hidden = !(state.made === room.rid && state.shared !== room.rid);
-    const picked = TOPIC_BY_ID[pickId];
+    $('topics-panel').hidden = waiting;
+    $('pick').hidden = waiting;
+    const picked = waiting ? null : TOPIC_BY_ID[pickId];
     $('pick-box').hidden = !picked;
     if (picked) {
-      $('pick-text').textContent = '뽑힌 주제는 ‘' + picked.name + '’. 모두에게 말해 주고 다 같이 눌러요.';
-      $('pick-go').textContent = '‘' + picked.name + '’ 카드 받기';
+      $('pick-text').textContent = '뽑힌 주제는 ‘' + picked.name + '’.' + (host ? '' : ' 모두에게 말해 주고 다 같이 눌러요.');
+      $('pick-go').textContent = '‘' + picked.name + '’ ' + (host ? '카드 돌리기' : '카드 받기');
     }
-    $('pick').textContent = picked ? '방장용: 다른 주제로 다시 뽑기' : '방장용: 주제 뽑아 주기';
-    const again = TOPIC_BY_ID[againId];
+    $('pick').textContent = (host ? '' : '방장용: ') + (picked ? '다른 주제로 다시 뽑기' : '주제 뽑아 주기');
+    const toggle = $('manual-toggle');
+    toggle.hidden = !(auto && !host) || live === 'down';
+    toggle.textContent = ui.manual ? '방장이 고를 때까지 기다리기' : '주제 직접 누르기';
+    $('take-host').hidden = !(auto && !host);
+    $('share-2').hidden = auto && !host;
+    $('edit-room').hidden = auto && !host;
+    $('to-pass-2').hidden = waiting;
+    const lonely = waiting && live === 'nohost';
+    $('wait-box').hidden = !lonely;
+    const again = waiting ? null : TOPIC_BY_ID[againId];
     $('again-back').hidden = !again;
-    if (again) $('again-title').textContent = '‘' + again.name + '’' + (jong(again.name) ? '은' : '는') + ' 이미 한 주제예요';
+    if (again) {
+      $('again-title').textContent = '‘' + again.name + '’' + (jong(again.name) ? '은' : '는') + ' 이미 한 주제예요';
+      $('again-note').textContent = host ? '‘한 번 더’를 누르면 모두에게 새 카드가 가요.' : '새 판으로 한 번 더 하려면 모두가 같이 ‘한 번 더’를 눌러야 같은 판이 나와요.';
+    }
   },
   card() {
     const r = curRound();
@@ -1045,16 +1350,24 @@ const paint = {
     $('res-liar').textContent = mine.revealed ? room.names[r.liar] : '';
     $('res-word').textContent = mine.revealed ? r.word : '';
     $('res-you').hidden = !(mine.revealed && liar);
-    $('reveal').hidden = mine.revealed || ui.confirm;
-    $('reveal-confirm').hidden = mine.revealed || !ui.confirm;
+    const live = liveStatus(), auto = live !== 'off', host = auto && !!mine.host;
+    const led = auto && !host && !!mine.cur.auto && !ui.manualCard;         // 방장이 돌린 판을 보고 있는 손님
+    $('reveal').hidden = mine.revealed || ui.confirm || led;
+    $('reveal').textContent = host ? '정답 공개 (모두에게)' : '정답 공개';
+    $('reveal-confirm').hidden = mine.revealed || !ui.confirm || led;
+    $('reveal-note').textContent = '모두 지목을 마친 뒤에 눌러 주세요. ' + (host ? '모든 폰에' : '이 화면에') + ' 라이어와 제시어가 나와요.';
     const next = $('next');
+    next.hidden = led;
     next.classList.toggle('primary', mine.revealed);
     next.classList.toggle('line', !mine.revealed);
-    $('sync-box').hidden = !ui.sync;
+    $('guest-note').hidden = !led;
+    $('guest-note').textContent = mine.revealed ? '방장이 다음 주제를 고르면 새 카드가 떠요.' : '정답 공개와 다음 판은 방장이 눌러요.';
+    $('manual-card').hidden = !led;
+    $('sync-box').hidden = !ui.sync || led;
     $('sync-now').textContent = '지금 판 이름: ' + r.mark + ' (이 주제 ' + (r.k + 1) + '번째 판)';
     $('sync-prev').disabled = r.k === 0;
-    $('wrong-topic').hidden = mine.revealed || !mine.cur.fresh;
-    $('sync-open').hidden = ui.sync;
+    $('wrong-topic').hidden = mine.revealed || !mine.cur.fresh || led;
+    $('sync-open').hidden = ui.sync || led;
   },
   psetup() {
     const names = passNames();
@@ -1125,12 +1438,14 @@ $('f-make').addEventListener('submit', e => {
   }
   const made = Core.makeRoom(randId(5), p.names);
   if (!made) { namesErr = '이름에 쓸 수 없는 글자가 있어요. 한글이나 영어로 적어 주세요.'; paint.home(); return; }
-  room = made; mine = freshMine();
+  room = made; mine = freshMine(); mine.host = true;
   pickId = ''; againId = ''; againFrom = null; resetUi();
   linkNote = '';
   state.made = made.rid; state.shared = ''; state.names = p.names.join(', ');
   $('share-manual').hidden = true;
   setLink(made.data);
+  ui.manual = false;
+  startRelay();
   state.mode = 'link';
   show('who');
   if (p.renamed) toast('같은 이름이 있어서 뒤에 숫자를 붙였어요.');
@@ -1175,6 +1490,8 @@ $('who-list').addEventListener('click', e => {
   if (!(i >= 0 && i < room.names.length)) return;
   mine.me = i;
   resetUi();
+  if (mine.host) { const s = mine.sync; hostSet(s ? s.t : '', s ? s.k : 0, s ? s.r : 0); }
+  sendHere();
   enterRoom();
 });
 $('who-edit').addEventListener('click', toEdit);
@@ -1189,6 +1506,7 @@ function deal(id, k, fresh) {
   mine.revealed = false;
   pickId = ''; againId = ''; againFrom = null;
   resetUi();
+  if (mine.host) hostSet(id, k, 0); else stepAway();
   const r = curRound();
   warmFont(r.word + '라이어');
   show('card', { force: true });
@@ -1226,6 +1544,18 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && againId) c
 $('again-view').addEventListener('click', () => { if (againId && mine) deal(againId, mine.played[againId], false); });
 $('again-yes').addEventListener('click', () => { if (againId && mine) deal(againId, Math.min(998, mine.played[againId] + 1), true); });
 $('change-me').addEventListener('click', () => show('who'));
+$('manual-toggle').addEventListener('click', () => { ui.manual = !ui.manual; paint.topics(); });
+$('manual-card').addEventListener('click', () => { ui.manualCard = true; paint.card(); });
+$('take-host').addEventListener('click', () => {
+  if (!room || !mine || mine.me < 0) return;
+  mine.host = true; mine.left = 0; ui.manual = false;
+  if (mine.cur) { mine.cur.auto = false; mine.cur.fresh = false; }
+  hostSet(mine.cur ? mine.cur.t : '', mine.cur ? mine.cur.k : 0, !!(mine.cur && mine.revealed));
+  liveSig = '';
+  paint[state.screen === 'card' ? 'card' : 'topics']();
+  save();
+  toast('이제 이 폰이 방장이에요. 주제를 누르면 모두에게 전해져요.');
+});
 $('edit-room').addEventListener('click', toEdit);
 
 /* ───────── 내 카드 ───────── */
@@ -1238,6 +1568,7 @@ $('reveal-no').addEventListener('click', () => { ui.confirm = false; paint.card(
 $('reveal-yes').addEventListener('click', () => {
   if (!mine || !mine.cur) return;
   mine.revealed = true; ui.confirm = false; ui.sync = false;
+  if (mine.host) hostSet(mine.cur.t, mine.cur.k, 1);
   liveStamp.cover(true);
   paint.card(); save();
   intoView($('result'));
@@ -1246,6 +1577,7 @@ $('next').addEventListener('click', () => {
   if (!mine) return;
   mine.cur = null; mine.revealed = false;
   resetUi();
+  if (mine.host) hostSet('', 0, 0); else stepAway();
   show('topics');
 });
 $('wrong-topic').addEventListener('click', () => {
@@ -1254,6 +1586,7 @@ $('wrong-topic').addEventListener('click', () => {
   if (c.fresh) { if (c.k > 0) mine.played[c.t] = c.k - 1; else delete mine.played[c.t]; }
   mine.cur = null; mine.revealed = false;
   resetUi();
+  if (mine.host) hostSet('', 0, 0); else stepAway();
   show('topics');
   toast('방금 카드는 없던 걸로 했어요. 주제를 다시 눌러 주세요.');
 });
@@ -1266,6 +1599,7 @@ function shiftRound(d) {
   if (k < 0 || k > 998) return;
   c.k = k; c.fresh = false;
   mine.played[c.t] = k; mine.revealed = false; ui.confirm = false;
+  if (mine.host) hostSet(c.t, k, 0); else stepAway();
   paint.card(); save();
   $('sr').textContent = '판 이름 ' + curRound().mark;
 }
