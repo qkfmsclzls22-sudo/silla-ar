@@ -193,6 +193,9 @@ textarea{font:inherit;color:inherit}
 .conn[data-s="on"]{color:#bfeccb}
 a.btn{text-decoration:none}
 a.btn.text{text-decoration:underline}
+.more{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.25rem;font-size:.875rem;color:var(--frost)}
+.more a{display:inline-flex;align-items:center;min-height:2.5rem;padding:.2rem .95rem;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--gold);color:var(--gold);text-decoration:none;font-size:.9375rem;-webkit-tap-highlight-color:transparent}
+.more a:active{background:rgb(232 180 79 / .16)}
 </style>
 </head>
 <body>
@@ -286,6 +289,7 @@ a.btn.text{text-decoration:underline}
     <p class="note pine" id="roster-line">명단</p>
     <ul class="roster" id="here-list" aria-label="들어온 사람" hidden></ul>
     <p class="note pine" id="absent-note" hidden>아직 안 들어온 사람</p>
+    <p class="more"><span>다른 놀이</span><a data-quiz href="quiz.html">인물 맞추기</a><a data-box href="box.html">랜덤박스</a></p>
   </header>
   <div class="ticket" id="share-box-2" hidden>
     <p>아직 초대 링크를 안 보냈다면<br>단톡방에 보내 주세요.</p>
@@ -312,6 +316,7 @@ a.btn.text{text-decoration:underline}
     <button class="btn text" type="button" id="edit-room">명단 고치기 (방장)</button>
     <button class="btn text" type="button" id="to-pass-2">폰 하나로 하기</button>
     <a class="btn text" data-box href="box.html">랜덤박스 하기</a>
+    <a class="btn text" data-quiz href="quiz.html">인물 맞추기</a>
   </div>
 </section>
 
@@ -936,6 +941,7 @@ function mqttLine(url, subs, on) {
   open();
   return {
     isUp: () => up,
+    backlog: () => { try { return ws && ws.readyState === 1 ? ws.bufferedAmount : 0; } catch (e) { return 0; } },   // 아직 못 나간 양
     publish: (topic, text, retain) => up && send(retain ? 0x31 : 0x30, str(topic).concat(str(text).slice(2))),
     wake() {                                                   // 화면으로 돌아왔을 때: 끊겼거나 한참 조용했으면 바로 다시 잇습니다
       if (stopped) return;
@@ -1326,6 +1332,7 @@ const paint = {
     toggle.hidden = !(auto && !host) || live === 'down';
     toggle.textContent = ui.manual ? '방장이 고를 때까지 기다리기' : '주제 직접 누르기';
     $('take-host').hidden = !(auto && !host);
+    Array.prototype.forEach.call(document.querySelectorAll('a[data-quiz]'), a => { a.href = 'quiz.html' + location.search + '#r=' + room.data; });   // 같은 방으로 인물 맞추기
     $('share-2').hidden = auto && !host;
     $('edit-room').hidden = auto && !host;
     $('to-pass-2').hidden = waiting;
