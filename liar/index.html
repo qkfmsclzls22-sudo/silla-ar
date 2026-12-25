@@ -191,6 +191,8 @@ textarea{font:inherit;color:inherit}
 .head .roster{margin-top:.25rem}
 .head .roster li{min-height:2.125rem;padding:.125rem .75rem;font-size:.9375rem}
 .conn[data-s="on"]{color:#bfeccb}
+a.btn{text-decoration:none}
+a.btn.text{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -241,6 +243,7 @@ textarea{font:inherit;color:inherit}
     <li><span>각자 링크로 들어와 <em>자기 이름</em>을 눌러요.</span></li>
     <li><span>방장이 주제를 고르면 <em>모두의 폰</em>에 카드가 바로 떠요. 한 명만 라이어예요.</span></li>
   </ol>
+  <a class="btn line small" data-box href="box.html">선물 뽑기: 랜덤박스 하기</a>
   <div class="links">
     <button class="btn text" type="button" id="home-back" hidden>고치지 않고 돌아가기</button>
     <button class="btn text" type="button" id="to-pass">폰 하나로 돌려 가며 하기</button>
@@ -308,6 +311,7 @@ textarea{font:inherit;color:inherit}
     <button class="btn text" type="button" id="change-me">이름 바꾸기</button>
     <button class="btn text" type="button" id="edit-room">명단 고치기 (방장)</button>
     <button class="btn text" type="button" id="to-pass-2">폰 하나로 하기</button>
+    <a class="btn text" data-box href="box.html">랜덤박스 하기</a>
   </div>
 </section>
 
@@ -1703,6 +1707,7 @@ $('p-again').addEventListener('click', () => { state.p.round = null; state.p.rev
 
 
 /* ───────── 시작 ───────── */
+Array.prototype.forEach.call(document.querySelectorAll('a[data-box]'), a => { a.href = 'box.html' + location.search; });   // 선물 뽑기(랜덤박스) 페이지로
 function prune() {      // 닷새 넘게 안 쓴 방 기록은 지웁니다
   try {
     const now = Date.now(), old = [];
