@@ -195,6 +195,14 @@ a.btn.text{text-decoration:underline}
 /* 랜덤박스 */
 a.btn{text-decoration:none}
 a.btn.text{text-decoration:underline}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:.375rem;padding:.25rem;border-radius:16px;background:rgb(7 34 26 / .55);box-shadow:inset 0 0 0 1.5px rgb(251 242 224 / .16)}
+.mode{-webkit-appearance:none;appearance:none;min-height:2.75rem;padding:.25rem .5rem;border:0;border-radius:12px;background:transparent;color:var(--frost);font-family:var(--display);font-size:1.0625rem;line-height:1.15;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.mode[aria-pressed="true"]{background:var(--cream);color:var(--ink)}
+.mode:disabled{opacity:.6;cursor:default}
+.lotto{display:flex;flex-direction:column;align-items:center;gap:.75rem;padding:0 .75rem .875rem}
+.lotto canvas{display:block;width:min(100%,17.5rem);aspect-ratio:1/1}
+@supports not (aspect-ratio:1/1){.lotto canvas{height:17.5rem}}
+.lotto .btn{max-width:20rem}
 .turn{display:flex;flex-direction:column;gap:.625rem}
 .who-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
 .who-chip{-webkit-appearance:none;appearance:none;min-height:3.25rem;padding:.375rem .25rem;border:0;border-radius:14px;background:transparent;color:var(--frost);box-shadow:inset 0 0 0 2px rgb(251 242 224 / .35);font-family:var(--display);font-size:1.0625rem;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.125rem;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
@@ -286,8 +294,13 @@ a.btn.text{text-decoration:underline}
   <header class="hero compact">
     <p class="eyebrow">Merry Christmas</p>
     <h1 id="t-box" tabindex="-1" aria-label="랜덤박스">랜덤<span class="odd">박</span>스</h1>
-    <p class="lede">박스를 고르면 사다리를 타고 내려가 선물 번호가 정해져요. 폰 하나로 다 같이 뽑아요.</p>
+    <p class="lede" id="lede">뽑기 버튼을 누르면 그 순간 공 하나가 나와 선물 번호가 정해져요. 폰 하나로 다 같이 뽑아요.</p>
   </header>
+
+  <div class="modes" id="modes" role="group" aria-label="뽑는 방식">
+    <button class="mode" type="button" data-mode="lotto" aria-pressed="true">로또 추첨</button>
+    <button class="mode" type="button" data-mode="ladder" aria-pressed="false">사다리</button>
+  </div>
 
   <div class="turn">
     <div class="who-row" id="pickers" role="group" aria-label="뽑을 사람"></div>
@@ -300,6 +313,11 @@ a.btn.text{text-decoration:underline}
       <p class="last" id="last" hidden></p>
       <p class="status" id="status">박스를 하나 골라 주세요.</p>
     </div>
+    <div class="lotto" id="lotto-part">
+      <canvas id="drum" aria-hidden="true"></canvas>
+      <button class="btn primary" type="button" id="draw">뽑기!</button>
+    </div>
+    <div id="ladder-part" hidden>
     <div class="boxes" id="boxes" role="group" aria-label="랜덤박스 세 개"></div>
     <svg class="ladder" id="ladder" viewBox="0 0 300 224" aria-hidden="true" focusable="false">
       <defs>
@@ -318,6 +336,7 @@ a.btn.text{text-decoration:underline}
       <g id="paths"></g>
       <circle id="runner" r="9" cx="-20" cy="-20"/>
     </svg>
+    </div>
     <ol class="gifts" id="gifts" aria-label="선물 번호"></ol>
   </div>
 
@@ -357,7 +376,7 @@ a.btn.text{text-decoration:underline}
 <div class="sheet" id="redo-back" hidden>
   <div class="panel" id="redo-box" role="dialog" aria-modal="true" aria-labelledby="redo-title" tabindex="-1">
     <h3 id="redo-title">처음부터 다시 뽑을까요?</h3>
-    <p class="note">지금까지 뽑은 결과는 사라지고, 사다리도 새로 바뀌어요.</p>
+    <p class="note" id="redo-text">지금까지 뽑은 결과는 사라져요.</p>
     <div class="pair">
       <button class="btn line" type="button" id="redo-no">그대로 두기</button>
       <button class="btn primary" type="button" id="redo-yes">다시 뽑기</button>
@@ -480,40 +499,209 @@ const AS = (params.get('as') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slic
 const KEY = 'liar-box:state' + AS;
 const DEFAULT_NAMES = ['커플 1', '커플 2', '커플 3'];
 const BOXES = [{ label: '빨간 박스', color: '#ff6b6b' }, { label: '초록 박스', color: '#5fdca8' }, { label: '금색 박스', color: '#ffd166' }];
+const BALLS = ['#ff6b6b', '#5fdca8', '#ffd166'];          // 선물 1·2·3번 공의 색
 const XS = [50, 150, 250], TOP = 0, BOTTOM = 224;
-let st = null;                    // { v, names[3], rungs[9], ys[9], picks: [{c: 커플, b: 박스}], picker }
-let busy = false, riding = -1, lastText = '';
+let st = null;                    // { v, mode: lotto|ladder, names[3], rungs, ys, picks: [{c: 커플, g: 선물, b: 박스(사다리만)}], picker }
+let busy = false, riding = -1, lastText = '', askMode = '', settled = true;
+const idx = v => v === 0 || v === 1 || v === 2;
+const distinct = list => new Set(list).size === list.length;
 function freshLadder() {
   const ys = [];
   for (let l = 0; l < Ladder.LEVELS; l++) ys.push(32 + l * 22 + randInt(7) - 3);
   return { rungs: Ladder.make(randInt), ys };
 }
+function freshGame(mode, names) {
+  const l = freshLadder();
+  return { v: 2, mode, names, rungs: l.rungs, ys: l.ys, picks: [], picker: 0 };
+}
+const okNames = s => Array.isArray(s.names) && s.names.length === 3 && s.names.every(n => typeof n === 'string' && !!cleanName(n));
+const okLadder = s => Array.isArray(s.rungs) && s.rungs.length === Ladder.LEVELS && s.rungs.every(r => r === -1 || r === 0 || r === 1) &&
+  Array.isArray(s.ys) && s.ys.length === Ladder.LEVELS && s.ys.every(y => typeof y === 'number' && y > 22 && y < 202);
 function valid(s) {
-  const idx = v => v === 0 || v === 1 || v === 2;
-  return !!s && s.v === 1 && Array.isArray(s.names) && s.names.length === 3 && s.names.every(n => typeof n === 'string' && !!cleanName(n)) &&
-    Array.isArray(s.rungs) && s.rungs.length === Ladder.LEVELS && s.rungs.every(r => r === -1 || r === 0 || r === 1) &&
-    Array.isArray(s.ys) && s.ys.length === Ladder.LEVELS && s.ys.every(y => typeof y === 'number' && y > 22 && y < 202) &&
-    Array.isArray(s.picks) && s.picks.length <= 3 && s.picks.every(p => !!p && idx(p.c) && idx(p.b)) &&
-    new Set(s.picks.map(p => p.c)).size === s.picks.length && new Set(s.picks.map(p => p.b)).size === s.picks.length;
+  if (!s || s.v !== 2 || (s.mode !== 'lotto' && s.mode !== 'ladder') || !okNames(s) || !okLadder(s)) return false;
+  if (!Array.isArray(s.picks) || s.picks.length > 3 || !s.picks.every(p => !!p && idx(p.c) && idx(p.g))) return false;
+  if (!distinct(s.picks.map(p => p.c)) || !distinct(s.picks.map(p => p.g))) return false;
+  if (s.mode === 'ladder') return s.picks.every(p => idx(p.b) && Ladder.endOf(s.rungs, p.b) === p.g);
+  return true;
 }
 const save = () => store.set('localStorage', KEY, st);
 const doneBy = c => st.picks.filter(p => p.c === c)[0] || null;
 const takenBy = b => st.picks.filter(p => p.b === b)[0] || null;
-const giftOf = p => Ladder.endOf(st.rungs, p.b);
 const nextPicker = () => { for (let c = 0; c < 3; c++) if (!doneBy(c)) return c; return 0; };
+const colorOf = p => st.mode === 'ladder' ? BOXES[p.b].color : BALLS[p.g];
+const sayResult = p => st.names[p.c] + ' → 선물 ' + (p.g + 1) + '번!';
 function load() {
   const saved = store.get('localStorage', KEY);
   if (valid(saved)) {
-    st = { v: 1, names: saved.names.map(cleanName), rungs: saved.rungs, ys: saved.ys, picks: saved.picks.map(p => ({ c: p.c, b: p.b })), picker: saved.picker };
+    st = { v: 2, mode: saved.mode, names: saved.names.map(cleanName), rungs: saved.rungs, ys: saved.ys,
+      picks: saved.picks.map(p => ({ c: p.c, g: p.g, b: saved.mode === 'ladder' ? p.b : -1 })), picker: saved.picker };
   } else {
-    const l = freshLadder();
-    st = { v: 1, names: DEFAULT_NAMES.slice(), rungs: l.rungs, ys: l.ys, picks: [], picker: 0 };
+    st = freshGame('lotto', DEFAULT_NAMES.slice());
+    // 사다리만 있던 첫 버전에서 저장된 것: 이름은 살리고, 뽑던 판이 있으면 그대로 이어 줍니다
+    if (saved && saved.v === 1 && okNames(saved)) {
+      st.names = saved.names.map(cleanName);
+      const ps = saved.picks;
+      if (okLadder(saved) && Array.isArray(ps) && ps.length > 0 && ps.length <= 3 && ps.every(p => !!p && idx(p.c) && idx(p.b)) &&
+          distinct(ps.map(p => p.c)) && distinct(ps.map(p => p.b))) {
+        st.mode = 'ladder'; st.rungs = saved.rungs; st.ys = saved.ys;
+        st.picks = ps.map(p => ({ c: p.c, b: p.b, g: Ladder.endOf(saved.rungs, p.b) }));
+      }
+    }
   }
   const linked = namesFromLink();
   if (linked) st.names = linked;
-  if (!(st.picker === 0 || st.picker === 1 || st.picker === 2) || doneBy(st.picker)) st.picker = nextPicker();
+  if (!idx(st.picker) || doneBy(st.picker)) st.picker = nextPicker();
   save();
 }
+
+/* ───────── 로또 추첨기: 남은 번호 공이 통 안에서 돌다가, 뽑힌 공 하나가 위로 빠져나옵니다 ─────────
+   어느 공이 나올지는 버튼을 누르는 순간 정해지고, 그림은 그 결과를 보여 주기만 합니다. */
+const Drum = (() => {
+  const cv = $('drum'), ctx = cv.getContext ? cv.getContext('2d') : null;
+  const BASE = ['#d0353f', '#2f9a72', '#e8b44f'], LIGHT = ['#f47a82', '#62d3a5', '#ffdc8a'];
+  let S = 0, R = 0, dpr = 1, balls = [], on = false, raf = 0, last = 0, power = 0, job = null, popped = null;
+  function size() {
+    S = cv.clientWidth || 280;
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const px = Math.round(S * dpr);
+    if (cv.width !== px) { cv.width = px; cv.height = px; }
+    const old = R;
+    R = S * 0.39;
+    balls.forEach(b => { b.r = R * 0.25; if (old) { b.x *= R / old; b.y *= R / old; } });
+  }
+  function fill(nums) {                       // 남은 번호로 통을 채웁니다
+    if (!S) size();
+    balls = nums.map((n, i) => ({ n, r: R * 0.25, x: (i - (nums.length - 1) / 2) * R * 0.56, y: R * 0.5, vx: (Math.random() - 0.5) * R, vy: 0, spin: (Math.random() - 0.5) * 0.8 }));
+    job = null; popped = null; power = 0;
+    render();
+  }
+  function physics(dt) {
+    const g = R * 7.5;
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+      b.vy += g * dt;
+      if (power > 0 && b.y > R * 0.1) {       // 아래에서 올려 부는 바람
+        b.vy -= g * power * (1.5 + Math.random() * 2) * dt;
+        b.vx += (Math.random() - 0.5) * R * 30 * power * dt;
+      }
+      if (job && job.phase === 1 && b.n === job.n) {     // 뽑힌 공은 위쪽 출구로 끌려갑니다
+        b.vx += (0 - b.x) * 38 * dt;
+        b.vy += (-(R - b.r) - b.y) * 38 * dt - g * dt;
+        b.vx *= 0.9; b.vy *= 0.9;
+      }
+      b.vx *= 1 - 0.35 * dt; b.vy *= 1 - 0.35 * dt;
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      b.spin += b.vx * dt / b.r * 0.5;
+      const d = Math.sqrt(b.x * b.x + b.y * b.y), lim = R - b.r;
+      if (d > lim) {
+        const nx = b.x / d, ny = b.y / d, vn = b.vx * nx + b.vy * ny;
+        b.x = nx * lim; b.y = ny * lim;
+        if (vn > 0) { b.vx -= 1.75 * vn * nx; b.vy -= 1.75 * vn * ny; }
+      }
+    }
+    for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+      const a = balls[i], b = balls[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 0.001, min = a.r + b.r;
+      if (d >= min) continue;
+      const nx = dx / d, ny = dy / d, push = (min - d) / 2;
+      a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+      const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (rel < 0) { a.vx += rel * nx * 0.92; a.vy += rel * ny * 0.92; b.vx -= rel * nx * 0.92; b.vy -= rel * ny * 0.92; }
+    }
+  }
+  function box(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+  function ball(n, x, y, r, spin, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    const grad = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.08, 0, 0, r);
+    grad.addColorStop(0, LIGHT[n]); grad.addColorStop(1, BASE[n]);
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.2832); ctx.fill();
+    ctx.rotate(spin);
+    ctx.fillStyle = '#fbf2e0';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.6, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#22302a';
+    ctx.font = '400 ' + Math.round(r * 0.98) + 'px "Bagel Fat One", "Gowun Dodum", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(n + 1), 0, r * 0.05);
+    ctx.restore();
+  }
+  function render() {
+    if (!ctx || !S) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, S, S);
+    const cx = S / 2, cy = S * 0.5;
+    ctx.fillStyle = '#7d141d'; box(cx - R * 0.72, cy + R * 1.06, R * 1.44, R * 0.16, R * 0.06); ctx.fill();      // 받침
+    ctx.fillStyle = '#b8242f'; box(cx - R * 0.5, cy + R * 0.86, R, R * 0.26, R * 0.08); ctx.fill();
+    ctx.fillStyle = 'rgba(251,242,224,.2)'; box(cx - R * 0.3, cy - R * 1.2, R * 0.6, R * 0.3, R * 0.1); ctx.fill();  // 공이 나오는 목
+    const glass = ctx.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.1, cx, cy, R);
+    glass.addColorStop(0, 'rgba(255,255,255,.2)'); glass.addColorStop(1, 'rgba(255,255,255,.05)');
+    ctx.fillStyle = glass;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(251,242,224,.6)'; ctx.stroke();
+    for (let i = 0; i < balls.length; i++) { const b = balls[i]; ball(b.n, cx + b.x, cy + b.y, b.r, b.spin, 1); }
+    ctx.lineCap = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.4)';
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.84, Math.PI * 1.1, Math.PI * 1.4); ctx.stroke();
+    if (popped) {                              // 뽑힌 공이 커지며 앞으로 나옵니다
+      const t = popped.t, grow = Math.min(1, t / 0.5), ease = 1 - Math.pow(1 - grow, 3);
+      const fade = t > 1.25 ? Math.max(0, 1 - (t - 1.25) / 0.4) : 1;
+      const r = R * 0.25 * (1 + 1.15 * ease + (grow < 1 ? 0 : Math.sin(Math.min(1, (t - 0.5) / 0.25) * Math.PI) * 0.08));
+      const y = cy - (R - R * 0.25) * (1 - ease) - R * 0.04 * ease;
+      ctx.save();
+      ctx.globalAlpha = 0.5 * ease * fade; ctx.fillStyle = '#04140e';
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.fill();
+      ctx.restore();
+      ball(popped.n, cx, y, r, 0, fade);
+    }
+  }
+  function finish() {
+    if (!job) return;
+    const j = job;
+    job = null; power = 0;
+    clearTimeout(j.guard);
+    balls = balls.filter(b => b.n !== j.n);
+    j.resolve();
+  }
+  function tick(now) {
+    raf = 0;
+    if (!on) return;
+    const dt = last ? Math.min(0.034, (now - last) / 1000) : 0.016;
+    last = now;
+    if (job) {
+      job.t += dt;
+      if (job.phase === 0 && job.t > 1.9) { job.phase = 1; job.t = 0; power = 0.3; }
+      else if (job.phase === 1) {
+        const b = balls.filter(x => x.n === job.n)[0];
+        const near = !b || Math.abs(b.x) < b.r * 0.5 && b.y < -(R - b.r) + b.r * 0.6;
+        if (near || job.t > 1.3) { job.phase = 2; job.t = 0; power = 0; balls = balls.filter(x => x.n !== job.n); popped = { n: job.n, t: 0 }; }
+      } else if (job.phase === 2 && job.t > 1.15) finish();
+    } else if (balls.length && Math.random() < dt * 0.7) {         // 가만히 있을 때도 가끔 통통
+      const b = balls[Math.floor(Math.random() * balls.length)];
+      b.vy -= R * (2.5 + Math.random() * 2); b.vx += (Math.random() - 0.5) * R * 2.5;
+    }
+    if (popped) { popped.t += dt; if (popped.t > 1.65) popped = null; }
+    physics(dt / 2); physics(dt / 2);
+    render();
+    raf = requestAnimationFrame(tick);
+  }
+  function play() { if (on || !ctx || reduceMotion) { render(); return; } on = true; last = 0; raf = requestAnimationFrame(tick); }
+  function pause() { on = false; cancelAnimationFrame(raf); raf = 0; }
+  function run(n, animate) {                  // n번 공을 뽑는 모습을 보여 줍니다
+    if (!ctx || !animate || !on) { balls = balls.filter(b => b.n !== n); popped = null; render(); return Promise.resolve(); }
+    return new Promise(resolve => {
+      power = 1;
+      job = { n, phase: 0, t: 0, resolve, guard: setTimeout(() => { popped = null; finish(); render(); }, 6500) };   // 화면이 가려져 그림이 멈춰도 결과는 나옵니다
+    });
+  }
+  return { size, fill, run, play, pause, render };
+})();
 
 /* ───────── 그리기 ───────── */
 const BOX_ART = '<svg viewBox="0 0 88 92" aria-hidden="true" focusable="false">' +
@@ -552,19 +740,29 @@ function build() {
     rails.appendChild(l);
   });
 }
-function drawLadder() {
+/* 방식에 맞는 판을 차립니다: 사다리면 가로줄과 지나간 길, 로또면 남은 공 */
+function setStage() {
   const rungs = $('rungs');
   rungs.textContent = '';
-  st.rungs.forEach((r, i) => {
-    if (r < 0) return;
-    const l = document.createElementNS(SVGNS, 'line');
-    l.setAttribute('x1', XS[r]); l.setAttribute('x2', XS[r + 1]); l.setAttribute('y1', st.ys[i]); l.setAttribute('y2', st.ys[i]);
-    rungs.appendChild(l);
-  });
   $('paths').textContent = '';
   $('runner').style.display = 'none';
-  $('ladder').classList.toggle('open', st.picks.length === 3);
-  st.picks.forEach(p => addPath(p, false));
+  $('lotto-part').hidden = st.mode !== 'lotto';
+  $('ladder-part').hidden = st.mode !== 'ladder';
+  if (st.mode === 'ladder') {
+    Drum.pause();
+    st.rungs.forEach((r, i) => {
+      if (r < 0) return;
+      const l = document.createElementNS(SVGNS, 'line');
+      l.setAttribute('x1', XS[r]); l.setAttribute('x2', XS[r + 1]); l.setAttribute('y1', st.ys[i]); l.setAttribute('y2', st.ys[i]);
+      rungs.appendChild(l);
+    });
+    $('ladder').classList.toggle('open', st.picks.length === 3);
+    st.picks.forEach(p => addPath(p, false));
+  } else {
+    Drum.size();
+    Drum.fill([0, 1, 2].filter(g => !st.picks.some(p => p.g === g)));
+    if (!document.hidden) Drum.play();
+  }
 }
 function addPath(pick, animate) {
   const tr = Ladder.trace(st.rungs, pick.b, XS, st.ys, TOP + 2, BOTTOM - 2, 3);
@@ -606,34 +804,46 @@ function addPath(pick, animate) {
   });
 }
 function paint() {
-  const all = st.picks.length === 3, left = 3 - st.picks.length;
+  const all = st.picks.length === 3, left = 3 - st.picks.length, lotto = st.mode === 'lotto';
+  $('lede').textContent = (lotto ? '뽑기 버튼을 누르면 그 순간 공 하나가 나와 선물 번호가 정해져요.' : '박스를 고르면 사다리를 타고 내려가 선물 번호가 정해져요.') + ' 폰 하나로 다 같이 뽑아요.';
+  Array.prototype.forEach.call(document.querySelectorAll('#modes .mode'), m => {
+    m.setAttribute('aria-pressed', String(m.dataset.mode === st.mode));
+    m.disabled = busy;
+  });
   Array.prototype.forEach.call($('pickers').children, (chip, c) => {
     const p = doneBy(c), now = !all && !p && c === st.picker;
     chip.className = 'who-chip' + (p ? ' done' : now ? ' now' : '');
     chip.firstChild.textContent = st.names[c];
     const shown = p && st.picks.indexOf(p) !== riding;
-    chip.lastChild.textContent = p ? (shown ? '선물 ' + (giftOf(p) + 1) + '번' : '뽑는 중') : now ? '지금 차례' : '다음';
+    chip.lastChild.textContent = p ? (shown ? '선물 ' + (p.g + 1) + '번' : '뽑는 중') : now ? '지금 차례' : '다음';
     chip.disabled = !!p || busy || all;
     chip.setAttribute('aria-pressed', String(now));
   });
   Array.prototype.forEach.call($('boxes').children, (box, b) => {
-    const p = takenBy(b);
+    const p = lotto ? null : takenBy(b);
     box.classList.toggle('taken', !!p);
-    box.disabled = !!p || busy || all;
+    box.disabled = !!p || busy || all || lotto;
     box.lastChild.textContent = p ? st.names[p.c] : '?';
     box.setAttribute('aria-label', BOXES[b].label + (p ? ', ' + st.names[p.c] + ' 차지' : ''));
   });
   Array.prototype.forEach.call($('gifts').children, (g, i) => {
-    const p = st.picks.filter((x, n) => n !== riding && giftOf(x) === i)[0];
+    const p = st.picks.filter((x, n) => n !== riding && x.g === i)[0];
     g.classList.toggle('hit', !!p);
-    if (p) g.style.setProperty('--trail', BOXES[p.b].color); else g.style.removeProperty('--trail');
+    if (p) g.style.setProperty('--trail', colorOf(p)); else g.style.removeProperty('--trail');
     g.lastChild.textContent = p ? st.names[p.c] : '번 선물';
   });
   const who = st.names[st.picker];
-  $('status').textContent = riding >= 0 ? st.names[st.picks[riding].c] + '의 ' + BOXES[st.picks[riding].b].label + '가 내려가요…'
+  $('status').textContent = riding >= 0
+      ? (lotto ? st.names[st.picks[riding].c] + '의 공을 뽑는 중…' : st.names[st.picks[riding].c] + '의 ' + BOXES[st.picks[riding].b].label + '가 내려가요…')
     : all ? '다 뽑았어요!'
+    : lotto ? who + ' 차례예요. 뽑기 버튼을 눌러 주세요.'
     : left === 1 ? who + ' 차례예요. 남은 박스를 눌러 주세요.'
     : who + ' 차례예요. 박스를 하나 골라 주세요.';
+  $('drum').hidden = lotto && all && settled;          // 다 뽑고 나면 빈 통은 치웁니다
+  const draw = $('draw');
+  draw.hidden = !lotto || all;
+  draw.disabled = busy;
+  draw.textContent = busy ? '두구두구…' : who + ' 뽑기!';
   $('order-note').hidden = all || left < 2 || busy;
   const last = $('last');
   last.hidden = !lastText;
@@ -643,11 +853,11 @@ function paint() {
   if (all) {
     const list = $('summary-list');
     list.textContent = '';
-    st.picks.slice().sort((a, b) => giftOf(a) - giftOf(b)).forEach(p => {
+    st.picks.slice().sort((a, b) => a.g - b.g).forEach(p => {
       const li = document.createElement('li'), n = document.createElement('b'), who2 = document.createElement('span'), box = document.createElement('small');
-      n.textContent = String(giftOf(p) + 1);
+      n.textContent = String(p.g + 1);
       who2.textContent = st.names[p.c];
-      box.textContent = '선물 ' + (giftOf(p) + 1) + '번 · ' + BOXES[p.b].label;
+      box.textContent = '선물 ' + (p.g + 1) + '번' + (lotto ? '' : ' · ' + BOXES[p.b].label);
       who2.appendChild(box);
       li.appendChild(n); li.appendChild(who2);
       list.appendChild(li);
@@ -676,67 +886,105 @@ function confetti(x, y, color) {
     setTimeout(() => el.remove(), 1700);
   }
 }
-async function pick(b) {
-  if (busy || st.picks.length >= 3 || takenBy(b) || !(b === 0 || b === 1 || b === 2)) return;
-  const p = { c: st.picker, b };
-  busy = true; riding = st.picks.length;
-  st.picks.push(p);
-  save();                                   // 결과는 박스를 누른 순간 정해져요. 새로고침해도 그대로예요.
-  paint();
-  try {                                     // 박스부터 선물 번호까지 한 화면에 보이게
+function showBoard() {                        // 판 전체가 한 화면에 보이게
+  try {
     const r = $('board').getBoundingClientRect();
     if (r.top < 0 || r.bottom > window.innerHeight) $('board').scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
   } catch (e) {}
-  await addPath(p, !reduceMotion);
+}
+/* 박스나 공이 다 움직인 뒤: 결과를 알리고 다음 차례로 */
+function land(p) {
   riding = -1; busy = false;
   st.picker = nextPicker();
   save();
-  const gift = giftOf(p);
-  lastText = st.names[p.c] + ' → 선물 ' + (gift + 1) + '번!';
+  lastText = sayResult(p);
   paint();
-  const g = $('gifts').children[gift], last = $('last');
+  const g = $('gifts').children[p.g], last = $('last');
   g.classList.remove('pop'); last.classList.remove('swap');
   void g.offsetWidth;
   g.classList.add('pop'); last.classList.add('swap');
-  try { const r = g.firstChild.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2, BOXES[b].color); } catch (e) {}
+  try { const r = g.firstChild.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2, colorOf(p)); } catch (e) {}
   try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
   if (st.picks.length === 3) {
+    settled = false;
     setTimeout(() => {
-      $('ladder').classList.add('open');
+      settled = true;
+      if (st.picks.length === 3) paint();
+      if (st.mode === 'ladder') $('ladder').classList.add('open');
       try { $('summary').scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' }); } catch (e) {}
     }, reduceMotion ? 0 : 900);
   }
 }
+function begin(p) {
+  busy = true; riding = st.picks.length;
+  st.picks.push(p);
+  save();                                     // 결과는 누른 순간 저장돼요. 새로고침해도 그대로예요.
+  paint();
+  showBoard();
+}
+async function pickBox(b) {                   // 사다리: 박스를 고르면 가려진 사다리를 타고 내려갑니다
+  if (busy || st.mode !== 'ladder' || st.picks.length >= 3 || !idx(b) || takenBy(b)) return;
+  const p = { c: st.picker, b, g: Ladder.endOf(st.rungs, b) };
+  begin(p);
+  await addPath(p, !reduceMotion);
+  land(p);
+}
+async function drawBall() {                   // 로또: 누르는 그 순간, 남은 번호 가운데 하나가 고르게 뽑힙니다
+  if (busy || st.mode !== 'lotto' || st.picks.length >= 3) return;
+  const left = [0, 1, 2].filter(g => !st.picks.some(p => p.g === g));
+  const p = { c: st.picker, b: -1, g: left[randInt(left.length)] };
+  begin(p);
+  await Drum.run(p.g, !reduceMotion);
+  land(p);
+}
 $('boxes').addEventListener('click', e => {
   const b = e.target.closest('button[data-box]');
-  if (b && !b.disabled) pick(Number(b.dataset.box));
+  if (b && !b.disabled) pickBox(Number(b.dataset.box));
 });
+$('draw').addEventListener('click', drawBall);
 $('pickers').addEventListener('click', e => {
   const chip = e.target.closest('button[data-couple]');
   if (!chip || chip.disabled || busy) return;
   const c = Number(chip.dataset.couple);
-  if (doneBy(c)) return;
+  if (!idx(c) || doneBy(c)) return;
   st.picker = c;
   save(); paint();
 });
 
-/* ───────── 다시 뽑기, 이름 고치기 ───────── */
-function closeRedo() { $('redo-back').hidden = true; focusEl($('redo')); }
-$('redo').addEventListener('click', () => { if (busy) return; $('redo-back').hidden = false; focusEl($('redo-no')); });
-$('redo-no').addEventListener('click', closeRedo);
-$('redo-back').addEventListener('click', e => { if (e.target === $('redo-back')) closeRedo(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('redo-back').hidden) closeRedo(); });
+/* ───────── 방식 바꾸기, 다시 뽑기, 이름 고치기 ───────── */
+function restart(mode) {
+  st = freshGame(mode, st.names);
+  lastText = ''; settled = true;
+  save();
+  setStage(); paint();
+}
+function openAsk(mode) {
+  askMode = mode;
+  $('redo-title').textContent = mode ? '방식을 바꾸고 다시 뽑을까요?' : '처음부터 다시 뽑을까요?';
+  $('redo-text').textContent = mode ? '방식을 바꾸면 지금까지 뽑은 결과는 사라져요.' : '지금까지 뽑은 결과는 사라져요.';
+  $('redo-yes').textContent = mode ? '바꾸고 다시 뽑기' : '다시 뽑기';
+  $('redo-back').hidden = false;
+  focusEl($('redo-no'));
+}
+function closeAsk() { $('redo-back').hidden = true; focusEl(askMode ? document.querySelector('#modes .mode[aria-pressed="true"]') : $('redo')); }
+$('modes').addEventListener('click', e => {
+  const m = e.target.closest('button[data-mode]');
+  if (!m || busy || m.dataset.mode === st.mode) return;
+  const mode = m.dataset.mode === 'ladder' ? 'ladder' : 'lotto';
+  if (st.picks.length) { openAsk(mode); return; }
+  restart(mode);
+});
+$('redo').addEventListener('click', () => { if (!busy) openAsk(''); });
+$('redo-no').addEventListener('click', closeAsk);
+$('redo-back').addEventListener('click', e => { if (e.target === $('redo-back')) closeAsk(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('redo-back').hidden) closeAsk(); });
 $('redo-yes').addEventListener('click', () => {
   if (busy) return;
-  const l = freshLadder();
-  st.rungs = l.rungs; st.ys = l.ys; st.picks = []; st.picker = 0;
-  lastText = '';
-  save();
   $('redo-back').hidden = true;
-  drawLadder(); paint();
+  restart(askMode || st.mode);
   try { window.scrollTo(0, 0); } catch (e) {}
   focusEl($('t-box'));
-  toast('새 사다리로 처음부터 다시 뽑아요.');
+  toast('처음부터 다시 뽑아요.');
 });
 $('edit-names').addEventListener('click', () => {
   const f = $('names-form');
@@ -749,16 +997,24 @@ $('edit-names').addEventListener('click', () => {
 $('names-cancel').addEventListener('click', () => { $('names-form').hidden = true; focusEl($('edit-names')); });
 $('names-form').addEventListener('submit', e => {
   e.preventDefault();
-  const names = [0, 1, 2].map(i => cleanName($('n' + i).value) || DEFAULT_NAMES[i]);
-  st.names = names;
+  st.names = [0, 1, 2].map(i => cleanName($('n' + i).value) || DEFAULT_NAMES[i]);
   save();
-  if (lastText && st.picks.length) { const p = st.picks[st.picks.length - 1]; lastText = st.names[p.c] + ' → 선물 ' + (giftOf(p) + 1) + '번!'; }
+  if (lastText && st.picks.length) lastText = sayResult(st.picks[st.picks.length - 1]);
   $('names-form').hidden = true;
   paint();
   focusEl($('edit-names'));
   toast('이름을 고쳤어요.');
 });
-window.addEventListener('hashchange', () => { const linked = namesFromLink(); if (linked) { st.names = linked; save(); paint(); } });
+window.addEventListener('hashchange', () => {
+  const linked = namesFromLink();
+  if (!linked) return;
+  st.names = linked;
+  save();
+  if (lastText && st.picks.length) lastText = sayResult(st.picks[st.picks.length - 1]);
+  paint();
+});
+window.addEventListener('resize', () => { if (st && st.mode === 'lotto') { Drum.size(); Drum.render(); } });
+document.addEventListener('visibilitychange', () => { if (!st || st.mode !== 'lotto') return; if (document.hidden) Drum.pause(); else Drum.play(); });
 
 /* ───────── 라이어 게임으로 돌아가는 길: 하던 방이 있으면 그 방으로 ───────── */
 (() => {
@@ -825,9 +1081,9 @@ window.addEventListener('hashchange', () => { const linked = namesFromLink(); if
 /* ───────── 시작 ───────── */
 load();
 build();
-drawLadder();
-if (st.picks.length) { const p = st.picks[st.picks.length - 1]; lastText = st.names[p.c] + ' → 선물 ' + (giftOf(p) + 1) + '번!'; }
+if (st.picks.length) lastText = sayResult(st.picks[st.picks.length - 1]);
 paint();
+setStage();
 })();
 
 </script>
